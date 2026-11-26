@@ -7,6 +7,15 @@ type Review = { targetPlanCode: string; amountDueNowMinor: number; renewalMinor:
   interval: string; renewalAt: string | null; termsHash: string };
 const currency = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n / 100);
 
+const requestMessages = new Map<string, string>([
+  ['awaiting_authorization', 'Solicitação registrada. A nova recorrência aguarda autorização.'],
+  ['awaiting_difference', 'Aguardando o pagamento da diferença.'],
+  ['renewal_scheduled', 'A próxima renovação está agendada no plano escolhido.'],
+  ['awaiting_renewal', 'Aguardando confirmação do pagamento da renovação.'],
+  ['completed', 'Troca de plano concluída.'],
+  ['expired', 'A solicitação venceu. Consulte as condições do novo ciclo.'],
+]);
+
 export function IronPlanChange({ planCode, interval }: { planCode: string; interval: string }) {
   const [review,setReview] = useState<Review | null>(null);
   const [message,setMessage] = useState('');
@@ -28,9 +37,10 @@ export function IronPlanChange({ planCode, interval }: { planCode: string; inter
           typeof result.termsHash !== 'string' || !/^[0-9a-f]{64}$/.test(result.termsHash) ||
           (result.renewalAt !== null && !Number.isFinite(Date.parse(result.renewalAt)))) throw Error();
       if (review) {
-        if (result.status !== 'awaiting_authorization' || result.termsHash !== review.termsHash) throw Error();
+        const receipt = requestMessages.get(result.status);
+        if (!receipt || result.termsHash !== review.termsHash) throw Error();
         setRequested(true);
-        setMessage('Solicitação registrada. A nova recorrência aguarda autorização.');
+        setMessage(receipt);
       } else setReview(result);
     } catch {
       setReview(null);
