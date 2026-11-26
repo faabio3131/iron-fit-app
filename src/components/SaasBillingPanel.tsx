@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { IronPlanChange } from './IronPlanChange';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
 import { colors } from '../theme/colors';
@@ -369,6 +370,9 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
           onPress={() => { void beginCheckout(offer); }}>
           <Text style={styles.buttonText}>{checkoutLoading ? 'Preparando...' : !canOpenOffer(offer) ? 'Indisponível para o contrato atual' : pendingContract || checkoutPendingKey === offerAttemptKey(offer) ? 'Retomar checkout na Cakto' : 'Contratar na Cakto'}</Text>
         </TouchableOpacity>
+        {currentStatus === 'ACTIVE' && currentSubscription?.interval === offer.interval &&
+          currentSubscription.planCode !== offer.planCode ?
+          <IronPlanChange key={currentSubscription.planCode + offerAttemptKey(offer)} planCode={offer.planCode} interval={offer.interval} /> : null}
       </View>)}
       {checkoutPendingKey ? <Text testID="iron-cakto-await-webhook" style={styles.warning}>Pagamento aguardando confirmação oficial. Use “Atualizar situação” após a aprovação.</Text> : null}
     </GlowCard> : null}
