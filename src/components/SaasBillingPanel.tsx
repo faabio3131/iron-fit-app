@@ -235,6 +235,15 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     return () => clearTimeout(timer);
   }, [load]);
 
+  // Registering a request changes billing state. Keep its receipt mounted while
+  // reading the authoritative subscription; entitlement changes arrive at settlement.
+  async function refreshAfterPlanRequest() {
+    const official: unknown = await api('/commercial/billing/current');
+    if (!validCanonicalBilling(official)) throw new Error('INVALID_COMMAND_READBACK');
+    setCanonical(official);
+    setCanonicalError('');
+  }
+
   async function refresh() {
     setNotice('');
     await load();
@@ -372,7 +381,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
         </TouchableOpacity>
         {currentStatus === 'ACTIVE' && currentSubscription?.interval === offer.interval &&
           currentSubscription.planCode !== offer.planCode ?
-          <IronPlanChange onCommercialStateChanged={onCommercialStateChanged} key={currentSubscription.planCode + offerAttemptKey(offer)} planCode={offer.planCode} interval={offer.interval} /> : null}
+          <IronPlanChange onCommercialStateChanged={refreshAfterPlanRequest} key={currentSubscription.planCode + offerAttemptKey(offer)} planCode={offer.planCode} interval={offer.interval} /> : null}
       </View>)}
       {checkoutPendingKey ? <Text testID="iron-cakto-await-webhook" style={styles.warning}>Pagamento aguardando confirmação oficial. Use “Atualizar situação” após a aprovação.</Text> : null}
     </GlowCard> : null}
