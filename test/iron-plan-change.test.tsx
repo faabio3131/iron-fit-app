@@ -21,3 +21,25 @@ test.each([
   await waitFor(()=>expect(view.getByText(message)).toBeTruthy());
   expect(JSON.parse(mockApi.mock.calls[1][2].body)).toEqual({targetPlanCode:'GROWTH',termsHash:review.termsHash});
 });
+
+test('missing renewal date permits a fresh preview and recovery from a rejected downgrade', async () => {
+  mockApi.mockReset();
+  const terms = {targetPlanCode:'START',amountDueNowMinor:0,renewalMinor:14700,interval:'monthly',
+    termsHash:'b'.repeat(64),renewalAt:'2027-01-01T00:00:00Z'};
+  mockApi.mockResolvedValueOnce({...terms,renewalAt:null}).mockResolvedValueOnce(terms)
+    .mockRejectedValueOnce(new Error('409')).mockResolvedValueOnce(terms)
+    .mockResolvedValueOnce({...terms,status:'awaiting_authorization'});
+  const changed=jest.fn();
+  const view=render(<IronPlanChange planCode="START" interval="monthly" onCommercialStateChanged={changed}/>);
+  fireEvent.press(view.getByText('Ver condições da troca'));
+  fireEvent.press(await view.findByText('Consultar novamente'));
+  expect(JSON.parse(mockApi.mock.calls[1][2].body)).toEqual({targetPlanCode:'START'});
+  fireEvent.press(await view.findByText('Solicitar troca de plano'));
+  await view.findByText(/Não foi possível/);
+  fireEvent.press(view.getByText('Ver condições da troca'));
+  const button=await view.findByText('Solicitar troca de plano');
+  fireEvent.press(button);
+  fireEvent.press(button);
+  await waitFor(()=>expect(changed).toHaveBeenCalledTimes(1));
+  expect(mockApi).toHaveBeenCalledTimes(5);
+});
