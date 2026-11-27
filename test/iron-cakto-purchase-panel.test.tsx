@@ -11,6 +11,7 @@ const authority = {
 };
 const url = 'https://pay.cakto.com.br/offer-official?sck=fa9c7a11-5725-4495-bc16-f09a86c52d3e';
 const offer = { planCode: 'IRON_PRO', name: 'IRON Pro', interval: 'monthly', amountMinor: 26900, currency: 'BRL' };
+const startOffer = { planCode: 'IRON_START', name: 'IRON Start', interval: 'monthly', amountMinor: 14700, currency: 'BRL' };
 beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (path: string) => {
@@ -392,7 +393,7 @@ test.each(['success','unavailable'] as const)('keeps owner receipt when canonica
   mockApi.mockImplementation(async (path: string, _session?: unknown, options?: {body:string}) => {
     if (path === '/saas-billing/authority') return authority;
     if (path === '/saas-billing/current') return {authority};
-    if (path === '/commercial/billing/offers') return {plans:[offer]};
+    if (path === '/commercial/billing/offers') return {plans:[startOffer, offer]};
     if (path === '/commercial/billing/plan-change') return JSON.parse(options!.body).termsHash ?
       {...review,status:'awaiting_authorization'} : review;
     if (path === '/commercial/billing/current') {
@@ -413,4 +414,21 @@ test.each(['success','unavailable'] as const)('keeps owner receipt when canonica
   else await view.findByText(/aguarda autorização.*Atualize o painel/);
   expect(view.getByText(/Solicitação registrada/)).toBeTruthy();
   expect(reads).toBe(2);
+});
+
+test('offers plan change only as an upgrade, never a downgrade', async () => {
+  const lower = { ...startOffer, planCode: 'IRON_BASIC', name: 'IRON Basic', amountMinor: 9700 };
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/saas-billing/authority') return authority;
+    if (path === '/saas-billing/current') return {authority};
+    if (path === '/commercial/billing/offers') return {plans:[lower, startOffer]};
+    if (path === '/commercial/billing/current') return {source:'FM_COMMAND_CANONICAL',authority:'FM_COMMAND',
+      checkedAt:'2026-11-26T10:00:00Z',settlementConfirmedByThisView:false,invoices:[],
+      subscription:{planCode:'IRON_START',planName:'Start',interval:'monthly',status:'active',
+        paidThrough:'2027-01-01T00:00:00Z',scheduleObservedAt:'2026-11-26T10:00:00Z',nextPaymentAt:'2027-01-01T00:00:00Z'}};
+    throw Error('unexpected path ' + path);
+  });
+  const view = render(<SaasBillingPanel canPurchase />);
+  await view.findByTestId('iron-cakto-buy-IRON_BASIC');
+  expect(view.queryByText('Ver condições da troca')).toBeNull();
 });
