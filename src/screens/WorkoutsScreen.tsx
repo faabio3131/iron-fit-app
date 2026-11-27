@@ -110,7 +110,7 @@ export function WorkoutsScreen() {
         ) : workouts.map((workout) => (
           <View key={workout.id} style={styles.card}>
             <Text style={styles.cardTitle}>{workout.goal || 'Treino Personalizado'}</Text>
-            <Text style={styles.meta}>{workout.weeklyFrequency || 0}x por semana · Status: {workout.status}</Text>
+            <Text style={styles.meta}>{workout.weeklyFrequency || 0}x por semana · {({ ACTIVE: 'Em andamento', APPROVED: 'Aprovado', PENDING_REVIEW: 'Aguardando revisão', DRAFT: 'Em elaboração', ARCHIVED: 'Arquivado' } as Record<string, string>)[workout.status] ?? 'Situação não informada'}</Text>
             {(workout.sessions || []).map((session: any) => (
               <View key={session.id} style={styles.session}>
                 <Text style={styles.sessionTitle}>{session.name}</Text>
