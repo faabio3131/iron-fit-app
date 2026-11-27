@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { GlowCard } from './GlowCard';
+import { IronBarChart } from './charts';
 
 type Exercise = {
   id: string; name: string; muscleGroup?: string | null; movement?: string | null; level?: string | null;
@@ -99,6 +100,13 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
     <GlowCard style={styles.card}>
       <Text style={styles.heading}>Biblioteca de exercícios</Text>
       <Text style={styles.muted}>Pesquise exercícios globais e identifique equipamentos compatíveis do inventário da academia. Onde não houver vídeo associado, a busca no YouTube ajuda na curadoria; resultados de busca não são demonstrações validadas.</Text>
+      {exercises.length ? <IronBarChart orientation="horizontal" showAverage={false} testID="exercise-group-chart"
+        accessibilityLabel="Exercícios da biblioteca por grupo muscular"
+        bars={(() => {
+          const counts = new Map<string, number>();
+          for (const x of exercises) { const key = x.muscleGroup || 'Grupo não informado'; counts.set(key, (counts.get(key) ?? 0) + 1); }
+          return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, value]) => ({ label: 'Grupo ' + label, value }));
+        })()} /> : null}
       <TextInput testID="exercise-search" value={search} onChangeText={setSearch} style={styles.input}
         placeholder="Buscar pelo exercício ou movimento" placeholderTextColor="#64748b" />
       <View style={styles.actions}>
@@ -175,12 +183,12 @@ const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12, gap: 10 }, heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
   white: { color: '#f8fafc', fontSize: 13, fontWeight: '700' }, exerciseName: { color: '#f8fafc', fontSize: 15, fontWeight: '800' },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 18 }, accent: { color: '#2BF47A', fontSize: 12 },
-  input: { color: '#f8fafc', backgroundColor: '#0b1120', borderWidth: 1, borderColor: '#334155', borderRadius: 9, padding: 10 },
-  entry: { paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#273248', gap: 6 },
+  input: { color: '#f8fafc', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 9, padding: 10 },
+  entry: { paddingVertical: 11, borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', gap: 6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  button: { alignSelf: 'flex-start', padding: 10, borderRadius: 9, backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155' },
+  button: { alignSelf: 'flex-start', padding: 10, borderRadius: 9, backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)' },
   buttonText: { color: '#2BF47A', fontSize: 12, fontWeight: '700' }, disabled: { opacity: 0.45 },
-  compat: { borderWidth: 1, borderColor: '#334155', borderRadius: 10, padding: 10, gap: 5 },
+  compat: { borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 10, padding: 10, gap: 5 },
   caution: { borderLeftWidth: 2, borderLeftColor: '#eab308', paddingLeft: 10, gap: 4 },
   cautionTitle: { color: '#fde68a', fontSize: 12, fontWeight: '700' },
   error: { color: '#fca5a5', fontSize: 12, padding: 8 },

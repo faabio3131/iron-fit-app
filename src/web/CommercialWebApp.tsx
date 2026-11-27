@@ -834,7 +834,7 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: tokens.accentSoft, borderColor: tokens.accent },
   chipText: { color: '#cbd5e1', fontSize: 12 },
   chipTextActive: { color: '#2BF47A', fontWeight: '700' },
-  invite: { backgroundColor: '#0b2a1e', borderWidth: 1, borderColor: '#14532d', borderRadius: 10, padding: 12, marginTop: 12 },
+  invite: { backgroundColor: 'rgba(43, 244, 122, 0.12)', borderWidth: 1, borderColor: '#14532d', borderRadius: 10, padding: 12, marginTop: 12 },
   warning: { margin: 12, padding: 12, borderRadius: 10, backgroundColor: '#261c08', borderWidth: 1, borderColor: '#7c5b16' },
   warningTitle: { color: '#fbbf24', fontWeight: '800' },
   error: { color: '#fca5a5', backgroundColor: '#301215', padding: 10, borderRadius: 8, marginBottom: 10 },

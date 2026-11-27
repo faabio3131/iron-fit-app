@@ -252,7 +252,7 @@ export function LoginScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, backgroundColor: '#0a0e1a' },
+  container: { flexGrow: 1, backgroundColor: '#06080D' },
   content: {
     flex: 1,
     justifyContent: 'center',
@@ -264,9 +264,9 @@ const styles = StyleSheet.create({
     width: 110,
     height: 110,
     borderRadius: 30,
-    backgroundColor: '#1a2035',
+    backgroundColor: '#121826',
     borderWidth: 1,
-    borderColor: '#252d47',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
@@ -286,11 +286,11 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   card: {
-    backgroundColor: '#1a2035',
+    backgroundColor: '#121826',
     borderRadius: 20,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#252d47',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
   },
   welcome: { color: '#f1f5f9', fontSize: 22, fontWeight: '700', marginBottom: 4 },
   sub: { color: '#94a3b8', fontSize: 14, marginBottom: 18 },
@@ -307,10 +307,10 @@ const styles = StyleSheet.create({
   inputGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#131826',
+    backgroundColor: '#0C1018',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#252d47',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     paddingHorizontal: 14,
     marginBottom: 12,
   },

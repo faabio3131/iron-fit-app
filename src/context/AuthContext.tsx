@@ -311,5 +311,5 @@ export function useAuth() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#0a0e1a' },
+  safeArea: { flex: 1, backgroundColor: '#06080D' },
 });

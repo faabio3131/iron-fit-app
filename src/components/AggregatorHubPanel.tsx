@@ -174,9 +174,9 @@ const styles = StyleSheet.create({
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },
   warning: { color: '#fde68a', fontSize: 12 }, error: { color: '#fca5a5', fontSize: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155', borderRadius: 9, padding: 10, alignSelf: 'flex-start' },
+  button: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 9, padding: 10, alignSelf: 'flex-start' },
   buttonText: { color: '#2BF47A', fontSize: 12, fontWeight: '700' }, disabled: { opacity: 0.4 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metricBox: { minWidth: 130, flex: 1, gap: 4 }, metric: { color: '#f8fafc', fontSize: 23, fontWeight: '800' },
-  entry: { borderTopWidth: 1, borderTopColor: '#273248', paddingVertical: 9, gap: 4 },
+  entry: { borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', paddingVertical: 9, gap: 4 },
 });

@@ -156,7 +156,7 @@ export function FinancialScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#0a0e1a' }, content: { padding: 20, paddingBottom: 100 },
+  scroll: { flex: 1, backgroundColor: '#06080D' }, content: { padding: 20, paddingBottom: 100 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   headingBlock: { flex: 1 },
   heading: { color: '#f1f5f9', fontSize: 24, fontWeight: '800' },
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   filter: { borderColor: '#34445b', backgroundColor: '#192333', borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 },
   filterActive: { borderColor: '#2BF47A', backgroundColor: '#18372c' },
   filterText: { color: '#d9e8dd', fontWeight: '700', fontSize: 12 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1a2035', borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: '#252d47' },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121826', borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)' },
   paymentButton: { paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#2BF47A', borderRadius: 9, marginTop: 8 },
   paymentButtonText: { color: '#04140b', fontSize: 12, fontWeight: '800' },
   cardContent: { flex: 1 },

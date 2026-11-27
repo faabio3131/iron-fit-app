@@ -268,8 +268,8 @@ export function PlatformAdminWorkspace() {
 }
 
 const styles = StyleSheet.create({
-  app: { flex: 1, backgroundColor: '#080c17' },
-  top: { minHeight: 72, padding: 18, backgroundColor: '#101625', borderBottomWidth: 1, borderBottomColor: '#273248', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  app: { flex: 1, backgroundColor: '#090C12' },
+  top: { minHeight: 72, padding: 18, backgroundColor: '#090C12', borderBottomWidth: 1, borderBottomColor: 'rgba(148, 163, 184, 0.14)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   content: { flex: 1 },
   contentInner: { padding: 22, width: '100%', maxWidth: 900, alignSelf: 'center' },
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   ok: { color: colors.accent, fontSize: 12, fontWeight: '700', marginVertical: 8 },
   fieldWrap: { marginBottom: 10 },
   label: { color: '#cbd5e1', fontSize: 12, fontWeight: '700', marginBottom: 4 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: '#273248', borderRadius: 9, color: '#f8fafc', backgroundColor: '#0d1321', paddingHorizontal: 12 },
+  input: { minHeight: 44, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', borderRadius: 9, color: '#f8fafc', backgroundColor: '#090C12', paddingHorizontal: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   button: { minHeight: 44, justifyContent: 'center', backgroundColor: colors.accent, borderRadius: 9, paddingHorizontal: 16 },
   buttonText: { color: colors.onAccent, fontWeight: '900', fontSize: 13 },

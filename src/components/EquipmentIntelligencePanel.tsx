@@ -3,6 +3,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOp
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
 import { EquipmentOperationControl } from './EquipmentOperationControl';
+import { IronBarChart } from './charts';
+import { chartColors } from '../design/tokens';
 
 type CatalogItem = {
   id: string; name: string; category?: string; slug?: string; selected?: boolean;
@@ -41,6 +43,40 @@ function Action({ label, testID, onPress, disabled = false }: {
 function Block({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return <GlowCard style={styles.block}><Text style={styles.title}>{title}</Text>
     {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}<View style={styles.body}>{children}</View></GlowCard>;
+}
+
+/** Situação operacional e distribuição por categoria, só com o que a API informou. */
+function InventoryOverview({ inventory }: { inventory: InventoryItem[] }) {
+  const counts = { OPERATIONAL: 0, MAINTENANCE: 0, OUT_OF_SERVICE: 0, UNKNOWN: 0 };
+  for (const item of inventory) {
+    const status = item.operationalStatus;
+    if (status === 'OPERATIONAL' || status === 'MAINTENANCE' || status === 'OUT_OF_SERVICE') counts[status] += 1;
+    else counts.UNKNOWN += 1;
+  }
+  const parts = [
+    { key: 'OPERATIONAL', label: 'Disponíveis', value: counts.OPERATIONAL, color: chartColors.primary },
+    { key: 'MAINTENANCE', label: 'Em manutenção', value: counts.MAINTENANCE, color: chartColors.warning },
+    { key: 'OUT_OF_SERVICE', label: 'Fora de serviço', value: counts.OUT_OF_SERVICE, color: chartColors.danger },
+    { key: 'UNKNOWN', label: 'Situação não informada', value: counts.UNKNOWN, color: chartColors.track },
+  ].filter((part) => part.value > 0);
+  const byCategory = new Map<string, number>();
+  for (const item of inventory) {
+    const label = categoryLabel(item.catalogItem?.category) ?? 'Categoria não informada';
+    byCategory.set(label, (byCategory.get(label) ?? 0) + 1);
+  }
+  const bars = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
+  return <View testID="equipment-overview" style={styles.overview}>
+    <View accessibilityRole="progressbar" testID="equipment-availability-bar"
+      accessibilityLabel={parts.map((p) => `${p.value} ${p.label.toLowerCase()}`).join(', ')} style={styles.availabilityTrack}>
+      {parts.map((part) => <View key={part.key} style={{ flex: part.value, backgroundColor: part.color }} />)}
+    </View>
+    <View style={styles.availabilityLegend}>{parts.map((part) => <View key={part.key} style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: part.color }]} />
+      <Text style={styles.muted}>{part.label}: {part.value}</Text>
+    </View>)}</View>
+    <IronBarChart orientation="horizontal" bars={bars} showAverage={false}
+      accessibilityLabel="Equipamentos do inventário por categoria" testID="equipment-category-chart" />
+  </View>;
 }
 
 export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canManageOperations = false, canSuggest, canGovern, catalogEnabled, onUpdated }: {
@@ -134,6 +170,7 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
     {message ? <Text testID="equipment-success" style={styles.accent}>{message}</Text> : null}
     <Block title="Inventário da academia" subtitle="Equipamentos ativos registrados no tenant autenticado.">
       <Text style={styles.metric}>{inventory.length} equipamento(s)</Text>
+      {inventory.length ? <InventoryOverview inventory={inventory} /> : null}
       {inventory.length ? inventory.map((i) => <View key={i.id} style={styles.entry}>
         <Text style={styles.white}>{i.catalogItem?.name ?? i.name ?? 'Equipamento'}</Text>
         <Text style={styles.muted}>{categoryLabel(i.catalogItem?.category) ?? 'Categoria não informada'}</Text>
@@ -226,6 +263,11 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
 }
 
 const styles = StyleSheet.create({
+  overview: { gap: 10, marginVertical: 8 },
+  availabilityTrack: { flexDirection: 'row', height: 10, borderRadius: 999, overflow: 'hidden', backgroundColor: chartColors.track },
+  availabilityLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 9, height: 9, borderRadius: 999 },
   block: { padding: 16, marginBottom: 12 }, body: { marginTop: 10, gap: 10 },
   title: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
   metric: { color: '#f8fafc', fontSize: 24, fontWeight: '800' },
@@ -233,10 +275,10 @@ const styles = StyleSheet.create({
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 18 },
   accent: { color: '#2BF47A', fontSize: 12, marginBottom: 8 },
   error: { color: '#fca5a5', fontSize: 12, marginBottom: 8 },
-  input: { borderRadius: 9, borderWidth: 1, borderColor: '#334155', backgroundColor: '#0b1120', color: '#f8fafc', padding: 10 },
-  entry: { borderBottomWidth: 1, borderBottomColor: '#273248', paddingVertical: 10, gap: 4 },
+  input: { borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', backgroundColor: '#121826', color: '#f8fafc', padding: 10 },
+  entry: { borderBottomWidth: 1, borderBottomColor: 'rgba(148, 163, 184, 0.14)', paddingVertical: 10, gap: 4 },
   actions: { gap: 8, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  action: { backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155', borderRadius: 8, padding: 10, alignSelf: 'flex-start' },
+  action: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, padding: 10, alignSelf: 'flex-start' },
   actionText: { color: '#2BF47A', fontWeight: '700', fontSize: 12 },
-  disabled: { opacity: 0.45 }, selected: { backgroundColor: '#123524', borderRadius: 8, paddingHorizontal: 8 },
+  disabled: { opacity: 0.45 }, selected: { backgroundColor: 'rgba(43, 244, 122, 0.12)', borderRadius: 8, paddingHorizontal: 8 },
 });

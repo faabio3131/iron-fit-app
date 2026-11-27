@@ -89,7 +89,7 @@ export function AIWorkoutAssistant({ visible, onClose, workoutCount, weeklyFrequ
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#020617cc', justifyContent: 'flex-end' },
-  panel: { backgroundColor: '#0f1423', borderTopLeftRadius: 24, borderTopRightRadius: 24, minHeight: '68%', maxHeight: '90%', padding: 18, borderWidth: 1, borderColor: '#123524' },
+  panel: { backgroundColor: '#0f1423', borderTopLeftRadius: 24, borderTopRightRadius: 24, minHeight: '68%', maxHeight: '90%', padding: 18, borderWidth: 1, borderColor: 'rgba(43, 244, 122, 0.12)' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: '#2BF47A', fontSize: 18, fontWeight: '800' },
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   safeLabel: { color: '#fbbf24', fontSize: 12, lineHeight: 16, fontWeight: '800', marginTop: 5 },
   loading: { alignSelf: 'flex-start', margin: 8 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 10 },
-  input: { flex: 1, minHeight: 44, maxHeight: 110, backgroundColor: '#131826', color: '#f8fafc', borderRadius: 12, borderWidth: 1, borderColor: '#334155', paddingHorizontal: 12, paddingVertical: 10 },
+  input: { flex: 1, minHeight: 44, maxHeight: 110, backgroundColor: '#0C1018', color: '#f8fafc', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', paddingHorizontal: 12, paddingVertical: 10 },
   send: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#2BF47A' },
   sendDisabled: { opacity: 0.55 },
 });
