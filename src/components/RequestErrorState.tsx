@@ -38,9 +38,9 @@ export function RequestErrorState({
 const styles = StyleSheet.create({
   card: {
     alignItems: 'center',
-    backgroundColor: '#071528',
+    backgroundColor: '#0C1018',
     borderWidth: 1,
-    borderColor: '#203b55',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     borderRadius: 16,
     padding: 18,
     marginVertical: 10,
@@ -54,9 +54,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 10,
   },
-  title: { color: '#eef7ff', fontSize: 15, fontWeight: '800' },
+  title: { color: '#F1F5F9', fontSize: 15, fontWeight: '800' },
   message: {
-    color: '#9fb0c5',
+    color: '#94A3B8',
     fontSize: 11,
     lineHeight: 16,
     textAlign: 'center',

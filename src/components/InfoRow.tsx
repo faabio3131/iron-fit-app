@@ -17,7 +17,7 @@ export function InfoRow({ icon, label, value, highlight }: { icon: any; label: s
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: '#252d47' },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(148, 163, 184, 0.14)' },
   iconBox: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#2BF47A15', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   content: { flex: 1 },
   label: { color: '#94a3b8', fontSize: 11, marginBottom: 2 },

@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { IronDonutGauge } from './charts';
+import { chartColors } from '../design/tokens';
 import { AccessibilityInfo, AppState, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export type GuidedExercise = {
@@ -148,6 +150,18 @@ export function GuidedWorkoutSession({ session, onClose, onComplete }: {
         : null}
       {saveStatus === 'saved' ? <Action label="Voltar aos treinos" onPress={onClose} /> : null}
     </View> : <View style={styles.panel}>
+      {(() => {
+        const total = exercises.reduce((sum, item) => sum + (item.sets ?? 0), 0);
+        const done = exercises.slice(0, exerciseIndex).reduce((sum, item) => sum + (item.sets ?? 0), 0) + completedSets;
+        return total > 0 ? <View testID="guided-progress">
+          <IronDonutGauge compact size={96} centerValue={`${Math.round((done / total) * 100)}%`} centerLabel="da sessão"
+            accessibilityLabel={`Progresso da sessão: ${done} de ${total} séries concluídas`}
+            slices={[
+              { key: 'done', label: 'Séries concluídas', value: done, color: chartColors.primary },
+              { key: 'left', label: 'Séries restantes', value: total - done, color: chartColors.track },
+            ]} />
+        </View> : null;
+      })()}
       <Text style={styles.muted}>Exercício {exerciseIndex + 1} de {exercises.length}</Text>
       <Text style={styles.exerciseName} testID="guided-exercise-name">{current.exercise?.name}</Text>
       <Text style={styles.prescription}>Série {completedSets + 1} de {current.sets} · {current.reps || 'Repetições conforme orientação'}</Text>
@@ -181,13 +195,13 @@ function Action({ label, onPress, secondary, testID }: { label: string; onPress:
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#0a0e1a' },
-  wrapper: { flexGrow: 1, backgroundColor: '#0a0e1a', padding: 20, paddingBottom: 60, gap: 12 },
+  scroll: { flex: 1, backgroundColor: '#06080D' },
+  wrapper: { flexGrow: 1, backgroundColor: '#06080D', padding: 20, paddingBottom: 60, gap: 12 },
   back: { alignSelf: 'flex-start', paddingVertical: 10, paddingRight: 16 },
   backText: { color: '#2BF47A', fontWeight: '700' },
   overline: { fontSize: 12, fontWeight: '800', color: '#2BF47A', letterSpacing: 1.4 },
   title: { fontSize: 24, fontWeight: '800', color: '#f4f9ff' },
-  panel: { backgroundColor: '#080c17', borderWidth: 1, borderColor: '#214365', borderRadius: 18, padding: 18, gap: 14 },
+  panel: { backgroundColor: '#090C12', borderWidth: 1, borderColor: '#214365', borderRadius: 18, padding: 18, gap: 14 },
   exerciseName: { color: '#f4f9ff', fontSize: 23, fontWeight: '800' },
   prescription: { color: '#eef6ff', fontSize: 18, fontWeight: '700' },
   muted: { color: '#b3c3d5', fontSize: 14, lineHeight: 20 },

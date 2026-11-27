@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   badgeOn: { color: colors.accent, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
   badgeOff: { color: '#fde68a', backgroundColor: '#2a210d', borderWidth: 1, borderColor: '#785e13' },
   error: { color: '#fca5a5', backgroundColor: '#301215', borderWidth: 1, borderColor: '#7f2d3a', padding: 9, borderRadius: 9, marginVertical: 8 },
-  qrBox: { alignItems: 'center', backgroundColor: '#050B14', borderWidth: 1, borderColor: '#24262B', borderRadius: 12, padding: 14, marginVertical: 8, gap: 8 },
+  qrBox: { alignItems: 'center', backgroundColor: '#090C12', borderWidth: 1, borderColor: '#24262B', borderRadius: 12, padding: 14, marginVertical: 8, gap: 8 },
   qrImage: { width: 220, height: 220, backgroundColor: '#fff', borderRadius: 8 },
   qrExpired: { opacity: 0.25 },
   pairing: { color: '#EEF1F5', fontSize: 12, fontWeight: '800' },

@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   button: { backgroundColor: '#2BF47A', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 9, alignSelf: 'flex-start' },
   buttonText: { color: '#04140b', fontSize: 12, fontWeight: '800' },
-  secondary: { backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155' },
+  secondary: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)' },
   secondaryText: { color: '#f0f5ff' },
   disabled: { opacity: 0.45 },
   warning: { color: '#f4c387', fontSize: 12 },

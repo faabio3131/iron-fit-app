@@ -42,7 +42,7 @@ export function StudentAccessQrCard() {
 }
 const styles = StyleSheet.create({
   card: { padding: 20, gap: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginBottom: 20 },
-  title: { color: '#eef7ff', fontSize: 20, fontWeight: '800' }, help: { color: '#b9cbe0' }, error: { color: colors.danger },
+  title: { color: '#F1F5F9', fontSize: 20, fontWeight: '800' }, help: { color: '#94A3B8' }, error: { color: colors.danger },
   qr: { width: 256, height: 256, alignSelf: 'center', backgroundColor: '#fff' }, button: { borderRadius: 10, backgroundColor: colors.accent, padding: 14 },
   buttonText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
 });

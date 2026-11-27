@@ -117,14 +117,14 @@ export function TrialSignupScreen({ onCancel, onCreated }: { onCancel: () => voi
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, backgroundColor: '#080c17', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  card: { width: '100%', maxWidth: 560, backgroundColor: '#121a2b', borderWidth: 1, borderColor: '#273248', borderRadius: 20, padding: 28 },
+  container: { flexGrow: 1, backgroundColor: '#090C12', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  card: { width: '100%', maxWidth: 560, backgroundColor: '#121a2b', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', borderRadius: 20, padding: 28 },
   kicker: { color: '#2BF47A', fontWeight: '800', fontSize: 11, letterSpacing: 1.5 },
   title: { color: '#f8fafc', fontSize: 30, fontWeight: '900', marginTop: 8 },
   subtitle: { color: '#94a3b8', fontSize: 14, lineHeight: 21, marginTop: 7, marginBottom: 20 },
-  input: { color: '#f8fafc', backgroundColor: '#0b1120', borderWidth: 1, borderColor: '#2a3650', borderRadius: 11, paddingHorizontal: 13, paddingVertical: 13, fontSize: 15, marginBottom: 10 },
+  input: { color: '#f8fafc', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 11, paddingHorizontal: 13, paddingVertical: 13, fontSize: 15, marginBottom: 10 },
   policy: { color: '#94a3b8', fontSize: 12, lineHeight: 18, marginBottom: 8 },
-  passwordGroup: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0b1120', borderWidth: 1, borderColor: '#2a3650', borderRadius: 11, marginBottom: 10 },
+  passwordGroup: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 11, marginBottom: 10 },
   passwordInput: { flex: 1, color: '#f8fafc', paddingHorizontal: 13, paddingVertical: 13, fontSize: 15 },
   passwordToggle: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   error: { color: '#fca5a5', fontSize: 13, marginBottom: 10 },

@@ -149,7 +149,7 @@ export function PasswordRecoveryScreen({ onBack }: { onBack: () => void }) {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#080c17',
+    backgroundColor: '#090C12',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     backgroundColor: '#121a2b',
     borderWidth: 1,
-    borderColor: '#273248',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     borderRadius: 20,
     padding: 28,
   },
@@ -169,9 +169,9 @@ const styles = StyleSheet.create({
   sectionTitle: { color: '#f1f5f9', fontWeight: '800', marginBottom: 10 },
   input: {
     color: '#f8fafc',
-    backgroundColor: '#0b1120',
+    backgroundColor: '#121826',
     borderWidth: 1,
-    borderColor: '#2a3650',
+    borderColor: 'rgba(148, 163, 184, 0.24)',
     borderRadius: 11,
     paddingHorizontal: 13,
     paddingVertical: 13,
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   },
   primaryText: { color: '#04140b', fontWeight: '800' },
   disabled: { opacity: 0.5 },
-  confirm: { marginTop: 22, paddingTop: 18, borderTopWidth: 1, borderTopColor: '#273248' },
+  confirm: { marginTop: 22, paddingTop: 18, borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)' },
   policy: { color: '#94a3b8', fontSize: 11, lineHeight: 16, marginBottom: 10 },
   notice: { color: '#86efac', marginTop: 14, lineHeight: 18 },
   error: { color: '#fca5a5', marginTop: 12 },

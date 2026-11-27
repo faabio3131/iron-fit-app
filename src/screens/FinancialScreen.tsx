@@ -5,6 +5,7 @@ import { EmptyState } from '../components/EmptyState';
 import { RequestErrorState } from '../components/RequestErrorState';
 import { api } from '../services/api';
 import { brlFromMinor } from '../utils/academy-money';
+import { chartColors } from '../design/tokens';
 
 type StudentCharge = {
   id: string;
@@ -110,6 +111,18 @@ export function FinancialScreen() {
       title="Não foi possível consultar suas cobranças"
       message={`Sem conexão ou serviço indisponível. ${error}`} onRetry={reload} /> : null}
     {!loading && !error ? <>
+      {charges.length ? (() => {
+        const parts = [
+          { key: 'PAID', label: 'Pagas', value: charges.filter((c) => c.status === 'PAID').length, color: chartColors.primary },
+          { key: 'PENDING', label: 'Pendentes', value: charges.filter((c) => c.status === 'PENDING').length, color: chartColors.warning },
+          { key: 'OVERDUE', label: 'Vencidas', value: charges.filter((c) => c.status === 'OVERDUE').length, color: chartColors.danger },
+        ].filter((part) => part.value > 0);
+        return parts.length ? <View testID="student-charges-status-bar" accessibilityRole="progressbar"
+          accessibilityLabel={'Situação das cobranças: ' + parts.map((p) => `${p.value} ${p.label.toLowerCase()}`).join(', ')}
+          style={styles.statusTrack}>
+          {parts.map((part) => <View key={part.key} style={{ flex: part.value, backgroundColor: part.color }} />)}
+        </View> : null;
+      })() : null}
       {charges.length ? <View style={styles.filters}>
         <TouchableOpacity testID="student-charges-filter-all" accessibilityRole="button"
           style={[styles.filter, filter === 'ALL' && styles.filterActive]} onPress={() => setFilter('ALL')}>
@@ -156,7 +169,8 @@ export function FinancialScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#0a0e1a' }, content: { padding: 20, paddingBottom: 100 },
+  statusTrack: { flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: chartColors.track, marginBottom: 12 },
+  scroll: { flex: 1, backgroundColor: '#06080D' }, content: { padding: 20, paddingBottom: 100 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   headingBlock: { flex: 1 },
   heading: { color: '#f1f5f9', fontSize: 24, fontWeight: '800' },
@@ -176,7 +190,7 @@ const styles = StyleSheet.create({
   filter: { borderColor: '#34445b', backgroundColor: '#192333', borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 },
   filterActive: { borderColor: '#2BF47A', backgroundColor: '#18372c' },
   filterText: { color: '#d9e8dd', fontWeight: '700', fontSize: 12 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1a2035', borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: '#252d47' },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121826', borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)' },
   paymentButton: { paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#2BF47A', borderRadius: 9, marginTop: 8 },
   paymentButtonText: { color: '#04140b', fontSize: 12, fontWeight: '800' },
   cardContent: { flex: 1 },

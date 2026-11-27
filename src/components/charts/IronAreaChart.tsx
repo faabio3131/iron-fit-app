@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { chartColors, tabularNums, tokens } from '../../design/tokens';
+const chartFont = Platform.OS === 'web' ? 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif' : undefined;
 import { ChartEmpty, Legend, SeriesPoint, finite, movingAverage, niceMax, smoothPath, useMeasuredWidth } from './chart-utils';
 
 /**
@@ -99,7 +100,7 @@ export function IronAreaChart({
             return (
               <React.Fragment key={fraction}>
                 <Line x1={padLeft} y1={gy} x2={padLeft + plotW} y2={gy} stroke={chartColors.gridLine} strokeDasharray="4 4" />
-                <SvgText x={padLeft - 8} y={gy + 4} fill={tokens.textDim} fontSize={10} textAnchor="end">{axis(maxValue * fraction)}</SvgText>
+                <SvgText fontFamily={chartFont} x={padLeft - 8} y={gy + 4} fill={tokens.textDim} fontSize={10} textAnchor="end">{axis(maxValue * fraction)}</SvgText>
               </React.Fragment>
             );
           })}
@@ -121,7 +122,7 @@ export function IronAreaChart({
             />
           ) : null}
           {points.map((point, index) => (index % labelEvery === 0 || index === points.length - 1 ? (
-            <SvgText key={`${point.label}-${index}`} x={x(index)} y={height - 6} fill={tokens.textDim} fontSize={10} textAnchor="middle">{point.label}</SvgText>
+            <SvgText fontFamily={chartFont} key={`${point.label}-${index}`} x={x(index)} y={height - 6} fill={tokens.textDim} fontSize={10} textAnchor="middle">{point.label}</SvgText>
           ) : null))}
           {selected !== null && selectedValue !== null ? (
             <>

@@ -79,14 +79,14 @@ export function SchedulesScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#0a0e1a' },
+  scroll: { flex: 1, backgroundColor: '#06080D' },
   content: { padding: 20, paddingBottom: 100 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   heading: { color: '#f1f5f9', fontSize: 24, fontWeight: '800' },
   sub: { color: '#94a3b8', fontSize: 14, marginTop: 2 },
   sectionTitle: { color: '#f1f5f9', fontSize: 18, fontWeight: '700', marginBottom: 12 },
   loading: { marginTop: 40 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1a2035', borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#252d47', gap: 12 },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121826', borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', gap: 12 },
   dateBox: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#2BF47A20', alignItems: 'center', justifyContent: 'center' },
   dateText: { color: '#2BF47A', fontWeight: '800', fontSize: 13 },
   cardContent: { flex: 1 },

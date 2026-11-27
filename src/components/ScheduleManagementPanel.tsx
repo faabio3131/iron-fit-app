@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   fieldLabel: { color: '#edf4ff', fontWeight: '700', fontSize: 12 },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   field: { flexGrow: 1, flexBasis: 155, gap: 5 },
-  input: { backgroundColor: '#111827', color: '#f1f5f9', borderRadius: 9, borderWidth: 1, borderColor: '#334155', padding: 11, fontSize: 14 },
+  input: { backgroundColor: '#111827', color: '#f1f5f9', borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', padding: 11, fontSize: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   button: { borderRadius: 9, borderWidth: 1, borderColor: '#35543f', backgroundColor: '#163526',
     paddingHorizontal: 12, paddingVertical: 10, alignSelf: 'flex-start' },

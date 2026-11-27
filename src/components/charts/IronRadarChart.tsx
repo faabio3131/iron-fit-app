@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polygon, Text as SvgText } from 'react-native-svg';
 import { chartColors, tabularNums, tokens } from '../../design/tokens';
+const chartFont = Platform.OS === 'web' ? 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif' : undefined;
 import { ChartEmpty, Legend, finite } from './chart-utils';
 
 export type RadarAxis = { key: string; label: string; previous?: number | null; current?: number | null; unit?: string };
@@ -75,7 +76,7 @@ export function IronRadarChart({
         ) : null}
         <Polygon points={polygon((a) => finite(a.current))} fill="rgba(43, 244, 122, 0.18)" stroke={chartColors.primary} strokeWidth={2.2} />
         {shown.map((a, i) => (
-          <SvgText key={a.key} x={cx + Math.cos(angle(i)) * (radius + 18)} y={cy + Math.sin(angle(i)) * (radius + 18) + 4} fill={tokens.textMuted} fontSize={10} textAnchor="middle">{a.label}</SvgText>
+          <SvgText fontFamily={chartFont} key={a.key} x={cx + Math.cos(angle(i)) * (radius + 18)} y={cy + Math.sin(angle(i)) * (radius + 18) + 4} fill={tokens.textMuted} fontSize={10} textAnchor="middle">{a.label}</SvgText>
         ))}
       </Svg>
       <Legend items={[

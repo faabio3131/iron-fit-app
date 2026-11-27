@@ -49,7 +49,7 @@ export function RootNavigator() {
   }
 
   if (!sessionReady) {
-    return <View style={styles.boot}><StatusBar barStyle="light-content" backgroundColor="#0a0e1a" /><ActivityIndicator size="large" color="#2BF47A" /></View>;
+    return <View style={styles.boot}><StatusBar barStyle="light-content" backgroundColor="#06080D" /><ActivityIndicator size="large" color="#2BF47A" /></View>;
   }
 
   if (!session && pendingTenantSelection) return <TenantSelectionScreen />;
@@ -89,7 +89,7 @@ export function RootNavigator() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0a0e1a" />
+      <StatusBar barStyle="light-content" backgroundColor="#06080D" />
       <View style={styles.screen}>
         <View style={[styles.screen, tab !== 'treino' && styles.hidden]}><WorkoutsScreen /></View>
         {tab === 'intelligence' ? <IntelligenceScreen /> : null}
@@ -111,11 +111,11 @@ export function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a0e1a' },
-  boot: { flex: 1, backgroundColor: '#0a0e1a', alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: '#06080D' },
+  boot: { flex: 1, backgroundColor: '#06080D', alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1 },
   hidden: { display: 'none' },
-  tabBar: { flexDirection: 'row', backgroundColor: '#131826', borderTopWidth: 1, borderTopColor: '#252d47', paddingBottom: 16 },
+  tabBar: { flexDirection: 'row', backgroundColor: '#0C1018', borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', paddingBottom: 16 },
   recoveryTitle: { color: '#edf9f1', fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 18 },
   recoveryExplanation: { color: '#a8bac6', fontSize: 13, textAlign: 'center', lineHeight: 20, marginHorizontal: 28, marginTop: 9, maxWidth: 420 },
   recoveryError: { color: '#fecaca', marginTop: 12, fontSize: 12, textAlign: 'center' },

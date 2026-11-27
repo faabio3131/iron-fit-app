@@ -77,9 +77,9 @@ export function ReceptionAccessTerminal({ students }: { students: Student[] }) {
 }
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, padding: 20, borderRadius: 18, gap: 12, marginBottom: 20, borderWidth: 1, borderColor: colors.border },
-  title: { color: '#eef7ff', fontSize: 22, fontWeight: '800' }, help: { color: '#b9cbe0', fontSize: 14 },
-  input: { borderWidth: 1, borderColor: '#365371', borderRadius: 10, padding: 12, color: '#eef7ff', backgroundColor: '#07111f' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }, name: { color: '#eef7ff', fontSize: 17 },
+  title: { color: '#F1F5F9', fontSize: 22, fontWeight: '800' }, help: { color: '#94A3B8', fontSize: 14 },
+  input: { borderWidth: 1, borderColor: '#365371', borderRadius: 10, padding: 12, color: '#F1F5F9', backgroundColor: '#07111f' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }, name: { color: '#F1F5F9', fontSize: 17 },
   photo: { width: 72, height: 72, borderRadius: 12 }, button: { backgroundColor: colors.accent, borderRadius: 10, padding: 12 },
   buttonText: { color: colors.onAccent, fontWeight: '700' }, result: { padding: 20, borderRadius: 14, borderWidth: 2, gap: 10 },
   allowed: { borderColor: colors.success, backgroundColor: colors.successBg }, denied: { borderColor: colors.danger, backgroundColor: colors.dangerBg },
