@@ -24,7 +24,8 @@ test('health donut sums real centavos per status and reports invalid rows instea
   expect(view.getByText(/R\$\s*150,00 · 60%/)).toBeTruthy();
   expect(view.getByText('1 cobrança(s) sem valor ou situação válida ficaram fora do gráfico.')).toBeTruthy();
   expect(view.getByText('1 em atraso')).toBeTruthy();
-  expect(view.getByText('Caixa · Ativa')).toBeTruthy();
+  expect(view.getByText('Caixa')).toBeTruthy();
+  expect(view.getAllByText('Ativa').length).toBeGreaterThan(0);
 });
 
 test('without charges or accounts the overview shows honest empty states', () => {

@@ -165,7 +165,7 @@ export function TeamManagementPanel({ members, actorRoles, rosterLoaded = true, 
 
 const styles = StyleSheet.create({
   block: { padding: 16, marginBottom: 12, gap: 9 },
-  heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  heading: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   label: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 18 },
   form: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

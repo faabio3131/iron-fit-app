@@ -460,7 +460,7 @@ const styles = StyleSheet.create({
   statusTextDanger: { color: '#fecaca' },
   statusTextWarning: { color: '#fde68a' },
   fieldLabel: { color: '#A1A6AE', fontSize: 12, fontWeight: '800', marginBottom: 4, marginTop: 7 },
-  input: { color: '#EEF1F5', backgroundColor: '#08080A', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
   studentPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
   studentChip: { borderWidth: 1, borderColor: '#292C31', backgroundColor: '#08080A', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5 },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },

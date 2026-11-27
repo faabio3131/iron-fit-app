@@ -105,7 +105,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
         bars={(() => {
           const counts = new Map<string, number>();
           for (const x of exercises) { const key = x.muscleGroup || 'Grupo não informado'; counts.set(key, (counts.get(key) ?? 0) + 1); }
-          return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, value]) => ({ label: 'Grupo ' + label, value }));
+          return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, value]) => ({ label, value }));
         })()} /> : null}
       <TextInput testID="exercise-search" value={search} onChangeText={setSearch} style={styles.input}
         placeholder="Buscar pelo exercício ou movimento" placeholderTextColor="#64748b" />
@@ -125,10 +125,10 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
         {levels.map((l) => <Action key={l} label={l} onPress={() => setLevel(l)} />)}
       </ScrollView>
       <Text style={styles.muted}>Exibindo {visible.length} exercício(s)</Text>
-      {visible.map((x) => {
+      <View style={styles.grid}>{visible.map((x) => {
         const notes = warning(x.contraindications);
         const hasVideo = typeof x.videoUrl === 'string' && /^https:\/\//i.test(x.videoUrl);
-        return <View key={x.id} style={styles.entry}>
+        return <View key={x.id} style={styles.card2}>
           <Text style={styles.exerciseName}>{x.name}</Text>
           <Text style={styles.muted}>
             {x.muscleGroup ?? 'Grupo não informado'} · {x.movement ?? 'Movimento não informado'} · {x.level ?? 'Nível não informado'}
@@ -152,7 +152,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
             </Text>) : <Text style={styles.muted}>Nenhum equipamento compatível no inventário atual.</Text>}
           </View> : null}
         </View>;
-      })}
+      })}</View>
       {visible.length === 0 ? <Text style={styles.muted}>Nenhum exercício corresponde aos filtros.</Text> : null}
     </GlowCard>
     {canCreate ? <GlowCard style={styles.card}>
@@ -180,10 +180,12 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, marginBottom: 12, gap: 10 }, heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  card: { padding: 16, marginBottom: 12, gap: 10 }, heading: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   white: { color: '#f8fafc', fontSize: 13, fontWeight: '700' }, exerciseName: { color: '#f8fafc', fontSize: 15, fontWeight: '800' },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 18 }, accent: { color: '#2BF47A', fontSize: 12 },
   input: { color: '#f8fafc', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 9, padding: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
+  card2: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', borderRadius: 12, padding: 14, gap: 6 },
   entry: { paddingVertical: 11, borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', gap: 6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   button: { alignSelf: 'flex-start', padding: 10, borderRadius: 9, backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)' },

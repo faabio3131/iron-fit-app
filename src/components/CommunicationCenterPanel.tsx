@@ -222,7 +222,7 @@ export function CommunicationCenterPanel({ canManageAutomations }: { canManageAu
 
 const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12 },
-  sectionTitle: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  sectionTitle: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   body: { marginTop: 12, gap: 10 },
   heading: { color: '#f8fafc', fontSize: 14, fontWeight: '700' },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },

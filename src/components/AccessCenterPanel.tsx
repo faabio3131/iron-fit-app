@@ -54,12 +54,14 @@ export function hourlyAccessBars(events: Array<{ allowed?: boolean; occurredAt?:
 
 type CredentialResponse = { credentialId?: string; qrToken?: string; type?: string };
 
-function Action({ label, onPress, testID, disabled = false, secondary = false }: {
-  label: string; onPress: () => void; testID?: string; disabled?: boolean; secondary?: boolean;
+function Action({ label, onPress, testID, disabled = false, secondary = false, chip = false }: {
+  label: string; onPress: () => void; testID?: string; disabled?: boolean; secondary?: boolean; chip?: boolean;
 }) {
+  const selectedChip = chip && !secondary;
   return <TouchableOpacity accessibilityRole="button" testID={testID} disabled={disabled} onPress={onPress}
-    style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]}>
-    <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{label}</Text>
+    accessibilityState={chip ? { selected: selectedChip, disabled } : undefined}
+    style={[styles.button, (secondary || chip) && styles.secondary, selectedChip && styles.chipSelected, disabled && styles.disabled]}>
+    <Text style={[styles.buttonText, (secondary || chip) && styles.secondaryText, selectedChip && styles.chipSelectedText]}>{label}</Text>
   </TouchableOpacity>;
 }
 function formattedDate(value?: string | null) {
@@ -329,9 +331,9 @@ export function AccessCenterPanel({
     <GlowCard style={styles.card}>
       <Text style={styles.title}>Credenciais dos alunos</Text>
       <View style={styles.actions}>
-        <Action testID="access-credentials-all" label="Todas" secondary={status !== 'ALL'} onPress={() => setStatus('ALL')} />
-        <Action testID="access-credentials-active" label="Ativas" secondary={status !== 'ACTIVE'} onPress={() => setStatus('ACTIVE')} />
-        <Action testID="access-credentials-inactive" label="Inativas/expiradas" secondary={status !== 'INACTIVE'} onPress={() => setStatus('INACTIVE')} />
+        <Action testID="access-credentials-all" chip label="Todas" secondary={status !== 'ALL'} onPress={() => setStatus('ALL')} />
+        <Action testID="access-credentials-active" chip label="Ativas" secondary={status !== 'ACTIVE'} onPress={() => setStatus('ACTIVE')} />
+        <Action testID="access-credentials-inactive" chip label="Inativas/expiradas" secondary={status !== 'INACTIVE'} onPress={() => setStatus('INACTIVE')} />
       </View>
       {displayedCredentials.slice(0, 100).map((credential) => <View key={credential.id} style={styles.entry}>
         <Text style={styles.entryTitle}>{credential.student?.user?.name ?? 'Aluno'}</Text>
@@ -351,9 +353,9 @@ export function AccessCenterPanel({
       <Text style={styles.title}>Histórico de acessos</Text>
       <Text style={styles.muted}>Entradas e recusas registradas pelo sistema. Filtre por decisão ou período; a API mantém o isolamento por academia.</Text>
       <View style={styles.actions}>
-        <Action label="Todos" secondary={decision !== 'ALL'} onPress={() => setDecision('ALL')} />
-        <Action label="Permitidos" secondary={decision !== 'true'} onPress={() => setDecision('true')} />
-        <Action label="Negados" secondary={decision !== 'false'} onPress={() => setDecision('false')} />
+        <Action label="Todos" chip secondary={decision !== 'ALL'} onPress={() => setDecision('ALL')} />
+        <Action label="Permitidos" chip secondary={decision !== 'true'} onPress={() => setDecision('true')} />
+        <Action label="Negados" chip secondary={decision !== 'false'} onPress={() => setDecision('false')} />
       </View>
       <View style={styles.actions}>
         <View style={styles.field}><Text style={styles.label}>De (AAAA-MM-DD)</Text>
@@ -489,20 +491,22 @@ export function AccessCenterPanel({
 }
 
 const styles = StyleSheet.create({
+  chipSelected: { backgroundColor: 'rgba(43, 244, 122, 0.12)', borderColor: '#2BF47A' },
+  chipSelectedText: { color: '#2BF47A' },
   rateTrack: { flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: chartColors.track, marginTop: 4 },
   rateAllowed: { backgroundColor: chartColors.primary },
   rateDenied: { backgroundColor: chartColors.danger },
   card: { padding: 16, marginBottom: 12, gap: 10 },
-  title: { color: '#2BF47A', fontSize: 18, fontWeight: '800' },
+  title: { color: '#F1F5F9', fontSize: 18, fontWeight: '800' },
   muted: { color: '#aebdd1', fontSize: 12, lineHeight: 18 },
   label: { color: '#94A3B8', fontWeight: '700', fontSize: 12 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpi: { flexGrow: 1, flexBasis: 150, backgroundColor: '#121d29', borderRadius: 10, padding: 12, gap: 4 },
   kpiValue: { color: '#2BF47A', fontSize: 24, fontWeight: '900' },
-  button: { backgroundColor: '#2BF47A', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 9, alignSelf: 'flex-start' },
+  button: { minHeight: 44, justifyContent: 'center', backgroundColor: '#2BF47A', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 9, alignSelf: 'flex-start' },
   buttonText: { color: '#04140b', fontWeight: '800', fontSize: 12 },
-  secondary: { backgroundColor: '#192333', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)' },
+  secondary: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)' },
   secondaryText: { color: '#dce9fa' },
   disabled: { opacity: 0.4 },
   input: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', color: '#f8fafc', borderRadius: 9, padding: 10, minWidth: 175 },

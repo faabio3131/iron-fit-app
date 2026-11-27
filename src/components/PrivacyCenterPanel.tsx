@@ -203,7 +203,7 @@ export function PrivacyCenterPanel() {
 
 const styles = StyleSheet.create({
   panel: { padding: 16, marginBottom: 12, gap: 10 },
-  title: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  title: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   subtitle: { color: '#e9f5ff', fontSize: 14, fontWeight: '700', marginTop: 4 },
   muted: { color: '#a8bacf', fontSize: 12, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },

@@ -803,7 +803,7 @@ const styles = StyleSheet.create({
   // Blocos/seções: a borda e o brilho no hover vêm do GlowCard; aqui só
   // o espaçamento interno e o título em verde (identidade do produto).
   section: { padding: 16, marginBottom: 12 },
-  sectionTitle: { color: tokens.accent, fontSize: 15, fontWeight: '800', marginBottom: 6 },
+  sectionTitle: { color: tokens.text, fontSize: 15, fontWeight: '800', marginBottom: 6 },
   sectionBody: { marginTop: 8 },
 
   // Linha de registro (era JSON cru; agora campo a campo, legível)

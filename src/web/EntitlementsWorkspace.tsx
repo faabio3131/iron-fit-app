@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   configurationBox: { borderTopWidth: 1, borderTopColor: '#1B2420', marginTop: 9, paddingTop: 8 },
   configurationTitle: { color: '#DDE3E4', fontSize: 13, fontWeight: '900' },
   configurationHelp: { color: '#9299A1', fontSize: 11, lineHeight: 15, marginTop: 2, marginBottom: 6 },
-  input: { color: '#EEF1F5', backgroundColor: '#0F0F12', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, minWidth: 150, maxWidth: 250, fontSize: 13 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, minWidth: 150, maxWidth: 250, fontSize: 13 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 36, justifyContent: 'center', backgroundColor: '#0F0F12', borderWidth: 1, borderColor: '#292C31', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6 },
   chipActive: { backgroundColor: '#12271B', borderColor: '#2BF47A' },

@@ -865,7 +865,7 @@ const styles = StyleSheet.create({
   providerMeta: { color: '#9299A1', fontSize: 12, lineHeight: 16, marginTop: 3 },
   label: { color: '#A1A6AE', fontSize: 13, lineHeight: 17, fontWeight: '800', marginTop: 8, marginBottom: 5 },
   field: { marginBottom: 7 },
-  input: { color: '#EEF1F5', backgroundColor: '#090C12', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
   chip: { minHeight: 36, justifyContent: 'center', backgroundColor: '#090C12', borderWidth: 1, borderColor: '#292C31', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   chipActive: { backgroundColor: '#0d2a1c', borderColor: '#2BF47A' },

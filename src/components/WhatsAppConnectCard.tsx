@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 },
   headCopy: { flex: 1, minWidth: 240 },
   eyebrow: { color: colors.accent, fontSize: 12, fontWeight: '900', letterSpacing: 1 },
-  title: { color: colors.accent, fontSize: 17, fontWeight: '900', marginTop: 2, marginBottom: 4 },
+  title: { color: colors.text, fontSize: 17, fontWeight: '900', marginTop: 2, marginBottom: 4 },
   muted: { color: '#A1A6AE', fontSize: 11, lineHeight: 16, marginBottom: 6 },
   badge: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, fontSize: 13, fontWeight: '800', overflow: 'hidden' },
   badgeOn: { color: colors.accent, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },

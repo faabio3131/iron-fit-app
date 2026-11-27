@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
   badgeAlert: { color: '#fecaca', backgroundColor: '#2b1015', borderWidth: 1, borderColor: '#7f2d3a', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, fontSize: 11, fontWeight: '800' },
   field: { marginTop: 7 },
   fieldLabel: { color: '#A1A6AE', fontSize: 12, fontWeight: '800', marginBottom: 4, marginTop: 5 },
-  input: { color: '#EEF1F5', backgroundColor: '#08080A', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
   primaryButton: { minHeight: 40, alignSelf: 'flex-start', justifyContent: 'center', backgroundColor: '#19B95D', borderRadius: 9, paddingHorizontal: 13, paddingVertical: 9, marginTop: 8 },
   primaryButtonText: { color: '#ffffff', fontSize: 13, fontWeight: '900' },
   disabled: { opacity: 0.42 },

@@ -126,7 +126,7 @@ export function AcademyFinanceOverview({ charges, accounts, now = new Date() }: 
         </View>
       </GlowCard>
       <GlowCard style={[styles.card, styles.accounts]}>
-        <Text style={styles.title}>Contas financeiras</Text>
+        <Text style={styles.title}>Resumo de contas</Text>
         <Text style={styles.hint}>Saldo inicial registrado em cada conta da academia.</Text>
         <View style={styles.inner}>
           {accounts.length ? accounts.map((account, index) => {
@@ -136,8 +136,11 @@ export function AcademyFinanceOverview({ charges, accounts, now = new Date() }: 
             return (
               <View key={account.id} style={styles.account}>
                 <View style={styles.accountTop}>
-                  <Text style={styles.accountName} numberOfLines={1}>{`${account.name ?? 'Conta financeira'} · ${active ? 'Ativa' : 'Inativa'}`}</Text>
-                  <Text style={[styles.accountValue, tabularNums]}>{balance === null ? 'Saldo não informado' : brlFromMinor(balance)}</Text>
+                  <View style={styles.accountHead}>
+                    <Text style={styles.accountName}>{account.name ?? 'Conta financeira'}</Text>
+                    <Text style={[styles.accountState, active ? styles.accountActive : null]}>{active ? 'Ativa' : 'Inativa'}</Text>
+                  </View>
+                  <Text style={[balance === null ? styles.accountMissing : styles.accountValue, tabularNums]}>{balance === null ? 'Saldo não informado' : brlFromMinor(balance)}</Text>
                 </View>
                 <View style={styles.track}>
                   {balance !== null && ratio > 0 ? <View style={[styles.fill, { width: `${Math.max(2, ratio * 100)}%`, backgroundColor: active ? chartColors.primary : chartColors.neutral }]} /> : null}
@@ -173,8 +176,12 @@ const styles = StyleSheet.create({
   inner: { marginTop: 14, gap: 10 },
   note: { color: chartColors.warning, fontSize: 12 },
   account: { gap: 6, paddingVertical: 4 },
-  accountTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  accountName: { color: tokens.text, fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  accountTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' },
+  accountName: { color: tokens.text, fontSize: 13, fontWeight: '700' },
+  accountHead: { flexShrink: 1, gap: 2 },
+  accountState: { color: tokens.textMuted, fontSize: 11, fontWeight: '700' },
+  accountActive: { color: chartColors.primary },
+  accountMissing: { color: tokens.textMuted, fontSize: 12 },
   accountValue: { color: tokens.text, fontSize: 13, fontWeight: '800' },
   track: { height: 8, borderRadius: 999, backgroundColor: chartColors.track, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 999 },

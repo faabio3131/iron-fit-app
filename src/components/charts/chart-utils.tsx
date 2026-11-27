@@ -21,19 +21,31 @@ export function useMeasuredWidth(fallback = 320) {
 
 /** Smooth path through points (Catmull-Rom converted to cubic Bézier). */
 export function smoothPath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return '';
-  if (points.length === 1) return `M${points[0].x} ${points[0].y}`;
+  // Curva monótona (Fritsch–Carlson): passa por todos os pontos sem
+  // ultrapassar o intervalo entre vizinhos — nunca mergulha abaixo do zero.
+  const n = points.length;
+  if (n === 0) return '';
+  if (n === 1) return `M${points[0].x} ${points[0].y}`;
+  const dx: number[] = []; const slope: number[] = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    dx.push(points[i + 1].x - points[i].x);
+    slope.push(dx[i] === 0 ? 0 : (points[i + 1].y - points[i].y) / dx[i]);
+  }
+  const tangent: number[] = [slope[0]];
+  for (let i = 1; i < n - 1; i += 1) {
+    tangent.push(slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2);
+  }
+  tangent.push(slope[n - 2]);
+  for (let i = 0; i < n - 1; i += 1) {
+    if (slope[i] === 0) { tangent[i] = 0; tangent[i + 1] = 0; continue; }
+    const a = tangent[i] / slope[i]; const b = tangent[i + 1] / slope[i];
+    const h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); tangent[i] = t * a * slope[i]; tangent[i + 1] = t * b * slope[i]; }
+  }
   let d = `M${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p0 = points[i - 1] ?? points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? p2;
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const p1 = points[i]; const p2 = points[i + 1]; const h = dx[i] / 3;
+    d += ` C${p1.x + h} ${p1.y + tangent[i] * h}, ${p2.x - h} ${p2.y - tangent[i + 1] * h}, ${p2.x} ${p2.y}`;
   }
   return d;
 }
@@ -47,12 +59,15 @@ export function movingAverage(values: (number | null)[], window: number): (numbe
 }
 
 /** Rounded "nice" maximum for an axis. */
+/**
+ * Teto do eixo com ~15% de folga sobre o pico real, arredondado para cima em
+ * meia ordem de grandeza (ex.: 2.415 → 2.500) — o pico ocupa ~85% da altura.
+ */
 export function niceMax(value: number): number {
   if (!(value > 0)) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(value));
-  const normalized = value / magnitude;
-  const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
-  return step * magnitude;
+  const target = value * 1.15;
+  const unit = 10 ** Math.floor(Math.log10(target)) / 2;
+  return Math.ceil(target / unit) * unit;
 }
 
 const integerFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });

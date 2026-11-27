@@ -255,6 +255,9 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, backgroundColor: '#06080D' },
   content: {
     flex: 1,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
     paddingVertical: 40,
@@ -307,7 +310,7 @@ const styles = StyleSheet.create({
   inputGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0C1018',
+    backgroundColor: '#121826',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.14)',

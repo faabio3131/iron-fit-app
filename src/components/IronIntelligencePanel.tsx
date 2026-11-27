@@ -131,7 +131,7 @@ export function IronIntelligencePanel({ students, workouts, onUpdated, canPurcha
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   modeBadge: { color: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)', borderWidth: 1, borderColor: 'rgba(43, 244, 122, 0.45)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 11, fontWeight: '800' },
-  card: { padding: 16, marginBottom: 12, gap: 10 }, title: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  card: { padding: 16, marginBottom: 12, gap: 10 }, title: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   label: { color: '#f8fafc', fontSize: 13, fontWeight: '700' }, muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { color: '#f8fafc', backgroundColor: '#121826', borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', padding: 11, minHeight: 80 },
