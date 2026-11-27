@@ -384,3 +384,33 @@ test('OWNER resends the original receipt only for an eligible paid invoice; no r
   await waitFor(()=>expect(readonly.getByText('Faturas no FM Command')).toBeTruthy());
   expect(readonly.queryByTestId('iron-receipt-resend-0')).toBeNull();
 });
+
+test.each(['success','unavailable'] as const)('keeps owner receipt when canonical refresh is %s', async outcome => {
+  let reads = 0;
+  const review = {targetPlanCode:offer.planCode, interval:'monthly', termsHash:'a'.repeat(64),
+    amountDueNowMinor:15000, renewalMinor:offer.amountMinor, renewalAt:'2027-01-01T00:00:00Z'};
+  mockApi.mockImplementation(async (path: string, _session?: unknown, options?: {body:string}) => {
+    if (path === '/saas-billing/authority') return authority;
+    if (path === '/saas-billing/current') return {authority};
+    if (path === '/commercial/billing/offers') return {plans:[offer]};
+    if (path === '/commercial/billing/plan-change') return JSON.parse(options!.body).termsHash ?
+      {...review,status:'awaiting_authorization'} : review;
+    if (path === '/commercial/billing/current') {
+      reads++;
+      if (reads === 2 && outcome === 'unavailable') throw Error('offline');
+      return {source:'FM_COMMAND_CANONICAL',authority:'FM_COMMAND',checkedAt:'2026-11-26T10:00:00Z',
+        settlementConfirmedByThisView:false,invoices:[],subscription:{planCode:'IRON_START',planName:'Start',
+          interval:'monthly',status:'active',paidThrough:'2027-01-01T00:00:00Z',
+          scheduleObservedAt:'2026-11-26T10:00:00Z',
+          nextPaymentAt:reads === 1 ? '2027-01-01T00:00:00Z' : '2027-02-01T00:00:00Z'}};
+    }
+    throw Error('unexpected path ' + path);
+  });
+  const view = render(<SaasBillingPanel canPurchase />);
+  fireEvent.press(await view.findByText('Ver condições da troca'));
+  fireEvent.press(await view.findByText('Solicitar troca de plano'));
+  if (outcome === 'success') await view.findByText('01/02/2027');
+  else await view.findByText(/aguarda autorização.*Atualize o painel/);
+  expect(view.getByText(/Solicitação registrada/)).toBeTruthy();
+  expect(reads).toBe(2);
+});
