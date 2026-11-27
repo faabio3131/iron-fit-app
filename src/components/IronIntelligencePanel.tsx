@@ -83,7 +83,10 @@ export function IronIntelligencePanel({ students, workouts, onUpdated, canPurcha
   return <View>
     <AiQuotaUsagePanel canPurchase={canPurchaseAiCredits} revision={quotaRevision} />
     <GlowCard style={styles.card}>
-      <Text style={styles.title}>IRON Intelligence — sugestão de treino</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>IRON Intelligence — sugestão de treino</Text>
+        <Text style={styles.modeBadge}>Consultiva · revisão humana</Text>
+      </View>
       <Text style={styles.muted}>IA é consultiva. Somente o backend FM autorizado usa provedores e credenciais centrais; a academia não configura chave de modelo. Esta tela não é um chat de aluno.</Text>
       <Text style={styles.muted}>O candidato produzido fica em “Aguardando revisão”. Ele não substitui avaliação e só pode ser aprovado por profissional autenticado.</Text>
       <Text style={styles.label}>Aluno da academia</Text>
@@ -126,13 +129,15 @@ export function IronIntelligencePanel({ students, workouts, onUpdated, canPurcha
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  modeBadge: { color: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)', borderWidth: 1, borderColor: 'rgba(43, 244, 122, 0.45)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 11, fontWeight: '800' },
   card: { padding: 16, marginBottom: 12, gap: 10 }, title: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
   label: { color: '#f8fafc', fontSize: 13, fontWeight: '700' }, muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { color: '#f8fafc', backgroundColor: '#0b1120', borderRadius: 9, borderWidth: 1, borderColor: '#334155', padding: 11, minHeight: 80 },
-  button: { backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155', padding: 10, borderRadius: 9, alignSelf: 'flex-start' },
+  input: { color: '#f8fafc', backgroundColor: '#121826', borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', padding: 11, minHeight: 80 },
+  button: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', padding: 10, borderRadius: 9, alignSelf: 'flex-start' },
   buttonText: { color: '#2BF47A', fontSize: 12, fontWeight: '700' }, disabled: { opacity: 0.4 },
   error: { color: '#fca5a5', fontSize: 12 }, success: { color: '#2BF47A', fontSize: 13, fontWeight: '800' },
-  entry: { borderBottomWidth: 1, borderBottomColor: '#273248', paddingVertical: 9, gap: 5 },
+  entry: { borderBottomWidth: 1, borderBottomColor: 'rgba(148, 163, 184, 0.14)', paddingVertical: 9, gap: 5 },
   highlight: { borderWidth: 1, borderColor: '#2BF47A', borderRadius: 10, padding: 12, gap: 6 },
 });

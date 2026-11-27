@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
+import { BodyEvolutionCharts } from './BodyEvolutionCharts';
+import { tokens } from '../design/tokens';
 
 type Student = { id: string; name?: string };
 type Assessment = {
@@ -20,7 +22,7 @@ function Field({ label, value, onChangeText, numeric = false, testID }: {
 }) {
   return <View style={styles.field}><Text style={styles.muted}>{label}</Text>
     <TextInput testID={testID} value={value} onChangeText={onChangeText} style={styles.input}
-      keyboardType={numeric ? 'decimal-pad' : 'default'} placeholderTextColor="#64748b" />
+      keyboardType={numeric ? 'decimal-pad' : 'default'} placeholderTextColor={tokens.textDim} />
   </View>;
 }
 function formatDay(value: string) { const d = new Date(value); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR'); }
@@ -113,6 +115,7 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
             Variação de peso desde a avaliação anterior: {delta > 0 ? '+' : ''}{delta.toFixed(1)} kg
           </Text> : <Text style={styles.muted}>Comparação de peso indisponível: são necessárias duas medidas.</Text>}
         </View> : <Text style={styles.muted}>Nenhuma avaliação registrada.</Text>}
+        <BodyEvolutionCharts assessments={ordered} testID="assessment-evolution-charts" />
         {ordered.map((a) => <View key={a.id} style={styles.entry}>
           <Text style={styles.white}>{formatDay(a.createdAt)} · {a.weight ?? '—'} kg · IMC {a.bmi ?? '—'} · {a.bodyFatPercent ?? '—'}% gordura</Text>
           {a.height != null ? <Text style={styles.muted}>Altura: {a.height} cm</Text> : null}
@@ -147,15 +150,15 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
 }
 
 const styles = StyleSheet.create({
-  block: { padding: 16, marginBottom: 12, gap: 10 }, heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
-  white: { color: '#f8fafc', fontSize: 13, fontWeight: '600' }, muted: { color: '#94a3b8', fontSize: 12, lineHeight: 18 },
-  accent: { color: '#2BF47A', fontSize: 12, fontWeight: '700' }, metric: { color: '#f8fafc', fontSize: 24, fontWeight: '800' },
-  chips: { gap: 8, paddingVertical: 4 }, chip: { padding: 10, borderWidth: 1, borderColor: '#334155', borderRadius: 10 },
-  selected: { borderColor: '#2BF47A', backgroundColor: '#123524' }, summary: { paddingVertical: 12, gap: 5 },
-  entry: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#273248', gap: 4 },
+  block: { padding: 18, marginBottom: 12, gap: 10 }, heading: { color: tokens.text, fontSize: 15, fontWeight: '800' },
+  white: { color: tokens.text, fontSize: 13, fontWeight: '600' }, muted: { color: tokens.textMuted, fontSize: 12, lineHeight: 18 },
+  accent: { color: tokens.accent, fontSize: 12, fontWeight: '700' }, metric: { color: tokens.text, fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  chips: { gap: 8, paddingVertical: 4 }, chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: tokens.borderStrong, backgroundColor: tokens.surfaceAlt, borderRadius: 999 },
+  selected: { borderColor: tokens.accent, backgroundColor: tokens.accentSoft }, summary: { paddingVertical: 12, gap: 5 },
+  entry: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: tokens.border, gap: 4 },
   grid: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' }, field: { flexGrow: 1, flexBasis: 175, gap: 5 },
-  input: { backgroundColor: '#0b1120', color: '#f8fafc', padding: 10, borderRadius: 9, borderWidth: 1, borderColor: '#334155' },
-  button: { backgroundColor: '#2BF47A', padding: 11, borderRadius: 9, alignSelf: 'flex-start' },
-  buttonText: { color: '#04140b', fontWeight: '800', fontSize: 12 }, disabled: { opacity: 0.45 },
-  errorRow: { gap: 7 }, error: { color: '#fca5a5', fontSize: 12 },
+  input: { minHeight: 44, backgroundColor: tokens.surfaceAlt, color: tokens.text, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: tokens.borderStrong },
+  button: { minHeight: 44, justifyContent: 'center', backgroundColor: tokens.accent, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 10, alignSelf: 'flex-start' },
+  buttonText: { color: tokens.onAccent, fontWeight: '800', fontSize: 13 }, disabled: { opacity: 0.45 },
+  errorRow: { gap: 7 }, error: { color: '#F87171', fontSize: 12 },
 });

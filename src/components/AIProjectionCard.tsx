@@ -32,11 +32,11 @@ export function AIProjectionCard({ assessmentCount, latestAssessmentDate }: Prop
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#071528', borderRadius: 16, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: '#252d47' },
+  card: { backgroundColor: '#0C1018', borderRadius: 16, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  title: { color: '#eef7ff', fontSize: 14, fontWeight: '700' },
+  title: { color: '#F1F5F9', fontSize: 14, fontWeight: '700' },
   source: { color: '#94a3b8', fontSize: 13, lineHeight: 18, fontWeight: '800', textTransform: 'uppercase' },
-  value: { color: '#eef7ff', fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  detail: { color: '#9fb0c5', fontSize: 12, lineHeight: 17 },
+  value: { color: '#F1F5F9', fontSize: 18, fontWeight: '800', marginBottom: 4 },
+  detail: { color: '#94A3B8', fontSize: 12, lineHeight: 17 },
 });

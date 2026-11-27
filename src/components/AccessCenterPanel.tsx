@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
+import { IronBarChart, type BarDatum } from './charts';
+import { chartColors } from '../design/tokens';
 
 type Student = { id: string; cpf?: string | null; photoUrl?: string | null; name?: string; user?: { name?: string } };
 type Credential = {
@@ -27,6 +29,29 @@ type Event = {
   id: string; allowed: boolean; occurredAt?: string; denialReason?: string | null;
   student?: { user?: { name?: string } }; device?: { name?: string };
 };
+/** Distribuição horária real das decisões recebidas (eventos sem horário ficam de fora). */
+export function hourlyAccessBars(events: Array<{ allowed?: boolean; occurredAt?: string }>): BarDatum[] {
+  const buckets = new Map<number, { allowed: number; denied: number }>();
+  for (const event of events) {
+    if (!event.occurredAt) continue;
+    const date = new Date(event.occurredAt);
+    if (Number.isNaN(date.getTime())) continue;
+    const hour = date.getHours();
+    const bucket = buckets.get(hour) ?? { allowed: 0, denied: 0 };
+    if (event.allowed === true) bucket.allowed += 1;
+    else if (event.allowed === false) bucket.denied += 1;
+    else continue;
+    buckets.set(hour, bucket);
+  }
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([hour, b]) => ({
+    label: String(hour).padStart(2, '0') + 'h',
+    segments: [
+      { key: 'allowed', label: 'Permitidas', value: b.allowed, color: chartColors.primary },
+      { key: 'denied', label: 'Negadas', value: b.denied, color: chartColors.danger },
+    ],
+  }));
+}
+
 type CredentialResponse = { credentialId?: string; qrToken?: string; type?: string };
 
 function Action({ label, onPress, testID, disabled = false, secondary = false }: {
@@ -271,6 +296,11 @@ export function AccessCenterPanel({
         <View style={styles.kpi}><Text style={styles.kpiValue}>{allowedCount}</Text><Text style={styles.muted}>Autorizações permitidas (não comprovam passagem)</Text></View>
         <View style={styles.kpi}><Text style={styles.kpiValue}>{deniedCount}</Text><Text style={styles.muted}>Entradas negadas (histórico recebido)</Text></View>
       </View>
+      {allowedCount + deniedCount > 0 ? <View testID="access-decision-rate" accessibilityRole="progressbar"
+        accessibilityLabel={`Decisões recebidas: ${allowedCount} permitidas e ${deniedCount} negadas`} style={styles.rateTrack}>
+        <View style={[styles.rateAllowed, { flex: allowedCount }]} />
+        <View style={[styles.rateDenied, { flex: deniedCount }]} />
+      </View> : null}
     </GlowCard>
     <GlowCard style={styles.card}>
       <Text style={styles.title}>Emitir credencial de aluno</Text>
@@ -338,6 +368,12 @@ export function AccessCenterPanel({
       {loadingEvents ? <ActivityIndicator color="#2BF47A" /> : null}
       {eventError ? <Text testID="access-events-error" style={styles.error}>{eventError}</Text> : null}
       {eventFilterApplied ? <Text style={styles.muted}>Consulta filtrada · até 200 eventos recentes por consulta</Text> : null}
+      {!loadingEvents && !eventError && shownEvents.length ? <View testID="access-hourly-chart">
+        <IronBarChart bars={hourlyAccessBars(shownEvents)} showAverage={false} height={180}
+          accessibilityLabel="Decisões de acesso por hora do dia"
+          emptyMessage="Eventos sem horário registrado."
+          legend={[{ label: 'Permitidas', color: chartColors.primary }, { label: 'Negadas', color: chartColors.danger }]} />
+      </View> : null}
       {shownEvents.slice(0, 80).map((event) => <View key={event.id} testID={'access-event-' + event.id} style={styles.entry}>
         <Text style={[styles.entryTitle, event.allowed ? styles.allowed : styles.denied]}>{event.allowed ? 'Entrada permitida' : 'Entrada negada'}</Text>
         <Text style={styles.muted}>{event.student?.user?.name ?? 'Aluno não identificado'} · {event.device?.name ?? 'Dispositivo não identificado'} · {formattedDate(event.occurredAt)}</Text>
@@ -453,22 +489,25 @@ export function AccessCenterPanel({
 }
 
 const styles = StyleSheet.create({
+  rateTrack: { flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: chartColors.track, marginTop: 4 },
+  rateAllowed: { backgroundColor: chartColors.primary },
+  rateDenied: { backgroundColor: chartColors.danger },
   card: { padding: 16, marginBottom: 12, gap: 10 },
   title: { color: '#2BF47A', fontSize: 18, fontWeight: '800' },
   muted: { color: '#aebdd1', fontSize: 12, lineHeight: 18 },
-  label: { color: '#b9cbe0', fontWeight: '700', fontSize: 12 },
+  label: { color: '#94A3B8', fontWeight: '700', fontSize: 12 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpi: { flexGrow: 1, flexBasis: 150, backgroundColor: '#121d29', borderRadius: 10, padding: 12, gap: 4 },
   kpiValue: { color: '#2BF47A', fontSize: 24, fontWeight: '900' },
   button: { backgroundColor: '#2BF47A', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 9, alignSelf: 'flex-start' },
   buttonText: { color: '#04140b', fontWeight: '800', fontSize: 12 },
-  secondary: { backgroundColor: '#192333', borderWidth: 1, borderColor: '#334155' },
+  secondary: { backgroundColor: '#192333', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)' },
   secondaryText: { color: '#dce9fa' },
   disabled: { opacity: 0.4 },
-  input: { backgroundColor: '#0b1120', borderWidth: 1, borderColor: '#334155', color: '#f8fafc', borderRadius: 9, padding: 10, minWidth: 175 },
+  input: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', color: '#f8fafc', borderRadius: 9, padding: 10, minWidth: 175 },
   field: { flexGrow: 1, flexBasis: 175, gap: 5 },
-  entry: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#273248', gap: 5 },
+  entry: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(148, 163, 184, 0.14)', gap: 5 },
   entryTitle: { color: '#eff7ff', fontWeight: '800', fontSize: 14 },
   allowed: { color: '#2BF47A' },
   denied: { color: '#fda4af' },

@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
 import { brlFromMinor } from '../utils/academy-money';
+import { semantic, tokens } from '../design/tokens';
 
 type Charge = {
   id: string; studentId?: string; amount?: number; status?: string;
@@ -287,19 +288,19 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
   </GlowCard>;
 }
 const styles = StyleSheet.create({
-  card: { padding: 16, marginBottom: 12, gap: 10 },
-  title: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
-  muted: { color: '#b0bfd2', fontSize: 12, lineHeight: 18 },
-  notice: { color: '#f5c48b', fontSize: 12, lineHeight: 18 },
-  heading: { color: '#f8fafc', fontSize: 14, fontWeight: '800' },
-  detail: { color: '#f2f8fd', fontSize: 12, fontWeight: '700' },
-  row: { borderTopWidth: 1, borderColor: '#263748', paddingVertical: 12, gap: 7 },
-  confirm: { backgroundColor: '#2a1b1c', borderWidth: 1, borderColor: '#975044', padding: 12, borderRadius: 10, gap: 7 },
-  dangerTitle: { color: '#ffcab0', fontSize: 14, fontWeight: '800' },
+  card: { padding: 18, marginBottom: 12, gap: 10 },
+  title: { color: tokens.text, fontSize: 15, fontWeight: '800' },
+  muted: { color: tokens.textMuted, fontSize: 12, lineHeight: 18 },
+  notice: { color: semantic.warning, fontSize: 12, lineHeight: 18 },
+  heading: { color: tokens.text, fontSize: 14, fontWeight: '800' },
+  detail: { color: tokens.text, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  row: { borderTopWidth: 1, borderColor: tokens.border, paddingVertical: 12, gap: 7 },
+  confirm: { backgroundColor: semantic.dangerBg, borderWidth: 1, borderColor: 'rgba(248, 113, 113, 0.35)', padding: 12, borderRadius: 10, gap: 7 },
+  dangerTitle: { color: semantic.danger, fontSize: 14, fontWeight: '800' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9, backgroundColor: '#2BF47A', borderWidth: 1, borderColor: '#2BF47A', alignSelf: 'flex-start' },
-  danger: { backgroundColor: '#ae443a', borderColor: '#e67b71' },
-  buttonText: { fontSize: 12, fontWeight: '800', color: '#04140b' },
-  dangerText: { color: '#f2faf5' },
+  button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, backgroundColor: tokens.accent, borderWidth: 1, borderColor: tokens.accent, alignSelf: 'flex-start' },
+  danger: { backgroundColor: 'rgba(248, 113, 113, 0.16)', borderColor: semantic.danger },
+  buttonText: { fontSize: 12, fontWeight: '800', color: tokens.onAccent },
+  dangerText: { color: semantic.danger },
   disabled: { opacity: 0.45 },
 });

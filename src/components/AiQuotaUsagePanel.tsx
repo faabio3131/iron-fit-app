@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { validCaktoCheckout } from './SaasBillingPanel';
+import { IronArcGauge } from './charts';
+import { semantic, tokens } from '../design/tokens';
 
 type Meter = {
   includedAllowance: number; extraAllowance: number; allowance: number;
@@ -103,7 +105,18 @@ export function AiQuotaUsagePanel({ canPurchase, revision = 0 }: { canPurchase: 
       <Text testID="ai-workout-quota" style={styles.counter}>
         {meter.remaining} de {meter.allowance} gerações de treino disponíveis
       </Text>
-      <View style={styles.track}><View style={[styles.fill,{width: (Math.min(100,meter.percent)+'%') as `${number}%`}]} /></View>
+      <IronArcGauge
+        testID="ai-quota-gauge"
+        percent={meter.allowance > 0 ? meter.percent : null}
+        used={meter.used}
+        allowance={meter.allowance}
+        includedAllowance={meter.includedAllowance}
+        extraAllowance={meter.extraAllowance}
+        unitLabel="gerações"
+        size={240}
+        accessibilityLabel="Consumo mensal de geração de treinos por IA"
+        emptyMessage="Sem cota de IA ativa neste ciclo."
+      />
       <Text style={styles.muted}>Cota do plano: {meter.includedAllowance ?? meter.allowance} · Extras: {meter.extraAllowance ?? 0} · Consumidas: {meter.used}</Text>
       {status ? <Text testID="ai-quota-warning" style={styles.warning}>{status}</Text> : null}
       <Text style={styles.muted}>Renovação do ciclo: {periodDate(meter.periodEnd)}. Créditos não acumulam para o mês seguinte.</Text>
@@ -125,18 +138,16 @@ export function AiQuotaUsagePanel({ canPurchase, revision = 0 }: { canPurchase: 
   </View>;
 }
 const styles=StyleSheet.create({
-  panel:{padding:15,borderRadius:12,borderWidth:1,borderColor:'#252d47',backgroundColor:'#131826',gap:9,marginBottom:12},
+  panel:{padding:18,borderRadius:16,borderWidth:1,borderColor:tokens.border,backgroundColor:tokens.surface,gap:10,marginBottom:12},
   header:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'},
-  title:{color:'#f1f5f9',fontSize:15,fontWeight:'800'},
-  counter:{color:'#f1f5f9',fontWeight:'800',fontSize:16},
-  track:{height:7,backgroundColor:'#252d47',borderRadius:8,overflow:'hidden'},
-  fill:{height:7,backgroundColor:'#2BF47A',borderRadius:8},
-  muted:{color:'#94a3b8',fontSize:12,lineHeight:18},
-  warning:{color:'#fbbf24',fontSize:12,lineHeight:18},
-  label:{color:'#f1f5f9',fontWeight:'700',fontSize:13},
-  refresh:{padding:6},refreshText:{color:'#2BF47A',fontWeight:'700',fontSize:12},
+  title:{color:tokens.text,fontSize:15,fontWeight:'800'},
+  counter:{color:tokens.text,fontWeight:'800',fontSize:16,fontVariant:['tabular-nums']},
+  muted:{color:tokens.textMuted,fontSize:12,lineHeight:18},
+  warning:{color:semantic.warning,fontSize:12,lineHeight:18},
+  label:{color:tokens.text,fontWeight:'700',fontSize:13},
+  refresh:{minHeight:44,justifyContent:'center',paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:tokens.borderStrong},refreshText:{color:tokens.accent,fontWeight:'700',fontSize:12},
   packages:{flexDirection:'row',gap:8,flexWrap:'wrap'},
-  buy:{paddingVertical:9,paddingHorizontal:12,backgroundColor:'#2BF47A',borderRadius:8},
-  buyText:{color:'#04140b',fontSize:12,fontWeight:'700'},
+  buy:{minHeight:44,justifyContent:'center',paddingVertical:9,paddingHorizontal:14,backgroundColor:tokens.accent,borderRadius:10},
+  buyText:{color:tokens.onAccent,fontSize:12,fontWeight:'800'},
   disabled:{opacity:.45},
 });

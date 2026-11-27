@@ -168,7 +168,7 @@ export function ProfileScreen() {
                   }
                   onValueChange={(value) => { void updatePreference(key, value); }}
                   trackColor={{ false: '#243247', true: '#2BF47A' }}
-                  thumbColor={preferences[key] ? '#ffffff' : '#9fb0c5'}
+                  thumbColor={preferences[key] ? '#ffffff' : '#94A3B8'}
                 />
               </View>
             ))}
@@ -195,7 +195,7 @@ export function ProfileScreen() {
         onPress={() => void logout()}
         activeOpacity={0.8}
       >
-        <Ionicons name="log-out-outline" size={20} color="#eef7ff" />
+        <Ionicons name="log-out-outline" size={20} color="#F1F5F9" />
         <Text style={styles.logoutText}>Sair da conta</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -216,30 +216,30 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   avatarText: { color: '#04140b', fontSize: 36, fontWeight: '800' },
-  name: { color: '#eef7ff', fontSize: 22, fontWeight: '800' },
-  email: { color: '#9fb0c5', fontSize: 13, marginTop: 4 },
+  name: { color: '#F1F5F9', fontSize: 22, fontWeight: '800' },
+  email: { color: '#94A3B8', fontSize: 13, marginTop: 4 },
   infoCard: {
-    backgroundColor: '#071528',
+    backgroundColor: '#0C1018',
     borderRadius: 16,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#203b55',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     marginBottom: 16,
   },
   preferenceCard: {
-    backgroundColor: '#071528',
+    backgroundColor: '#0C1018',
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#203b55',
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     marginBottom: 16,
   },
   preferenceHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', marginBottom: 6 },
-  preferenceTitle: { color: '#eef7ff', fontSize: 16, fontWeight: '800' },
-  preferenceHelp: { color: '#9fb0c5', fontSize: 11, lineHeight: 16, marginTop: 3, maxWidth: 520 },
+  preferenceTitle: { color: '#F1F5F9', fontSize: 16, fontWeight: '800' },
+  preferenceHelp: { color: '#94A3B8', fontSize: 11, lineHeight: 16, marginTop: 3, maxWidth: 520 },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: '#17263a', paddingVertical: 10 },
   preferenceCopy: { flex: 1 },
-  preferenceLabel: { color: '#dce9f6', fontSize: 13, fontWeight: '700' },
+  preferenceLabel: { color: '#E2E8F0', fontSize: 13, fontWeight: '700' },
   preferenceDescription: { color: '#8296ab', fontSize: 13, lineHeight: 18, marginTop: 2 },
   preferenceError: { color: '#fca5a5', fontSize: 13, lineHeight: 18, marginVertical: 6 },
   preferenceNotice: { color: '#bfdbfe', fontSize: 13, lineHeight: 18, marginVertical: 6 },
@@ -267,5 +267,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     gap: 8,
   },
-  logoutText: { color: '#eef7ff', fontWeight: '700', fontSize: 15 },
+  logoutText: { color: '#F1F5F9', fontWeight: '700', fontSize: 15 },
 });

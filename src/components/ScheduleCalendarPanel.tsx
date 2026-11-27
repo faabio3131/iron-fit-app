@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { GlowCard } from './GlowCard';
+import { IronOccupancyHeatmap, type OccupancyCell } from './charts';
 
 type Slot = { id: string; weekday: number; startTime: string; endTime: string; capacity: number; active?: boolean };
 type Booking = {
@@ -45,6 +46,21 @@ function weekday(day: string) {
 function dateLabel(day: string) {
   const date = new Date(day + 'T12:00:00.000Z');
   return String(date.getUTCDate()).padStart(2, '0') + '/' + String(date.getUTCMonth() + 1).padStart(2, '0');
+}
+
+/** Ocupação real da semana: reservas não canceladas por horário cadastrado ÷ capacidade do horário. */
+export function weekOccupancyCells(days: string[], slots: Slot[], bookings: Booking[]): OccupancyCell[] {
+  const cells: OccupancyCell[] = [];
+  for (const day of days) {
+    const dow = weekday(day);
+    for (const slot of slots) {
+      if (slot.active === false || slot.weekday !== dow) continue;
+      const booked = bookings.filter((booking) => booking.status !== 'CANCELED' &&
+        typeof booking.date === 'string' && booking.date.slice(0, 10) === day && booking.slot?.id === slot.id).length;
+      cells.push({ day: dow, slot: slot.startTime, booked, capacity: slot.capacity });
+    }
+  }
+  return cells;
 }
 
 function Action({ label, testID, onPress, selected, disabled }: {
@@ -190,25 +206,34 @@ export function ScheduleCalendarPanel({ slots, canCheckIn, onDateSelected, refre
         <Action testID="agenda-retry" label="Tentar novamente" onPress={() => setReloadKey((current) => current + 1)} />
       </View> : mode === 'day' ?
         <View testID="agenda-day-content"><Text style={styles.dayTitle}>{weekdays[weekday(selectedDate)]} · {dateLabel(selectedDate)}</Text>{renderBookings(selectedDate)}</View> :
-        <View testID="agenda-week-content">{days.map((day) =>
-          <View key={day} style={styles.weekDay}><Text style={styles.dayTitle}>{weekdays[weekday(day)]} · {dateLabel(day)}</Text>{renderBookings(day)}</View>)}</View>}
+        <View testID="agenda-week-content">
+          <View testID="agenda-occupancy-heatmap" style={styles.heatmap}>
+            <Text style={styles.smallTitle}>Ocupação da semana por horário</Text>
+            <IronOccupancyHeatmap cells={weekOccupancyCells(days, slots, bookings)}
+              accessibilityLabel="Ocupação da semana por dia e horário"
+              onSelect={(cell) => { const day = days.find((d) => weekday(d) === cell.day); if (day) { select(day); setMode('day'); } }} />
+          </View>
+          {days.map((day) =>
+          <View key={day} style={styles.weekDay}><Text style={styles.dayTitle}>{weekdays[weekday(day)]} · {dateLabel(day)}</Text>{renderBookings(day)}</View>)}
+        </View>}
   </GlowCard>;
 }
 
 const styles = StyleSheet.create({
+  heatmap: { gap: 8, marginBottom: 12 },
   card: { padding: 16, gap: 12, marginBottom: 12 },
   heading: { fontSize: 18, fontWeight: '800', color: '#2BF47A' },
   muted: { color: '#a8b8ce', fontSize: 12, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  action: { backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, alignSelf: 'flex-start' },
+  action: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, alignSelf: 'flex-start' },
   actionText: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
-  selected: { borderColor: '#2BF47A', backgroundColor: '#123524' },
+  selected: { borderColor: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)' },
   selectedText: { color: '#2BF47A' },
   disabled: { opacity: 0.5 },
   weekRange: { color: '#e2e8f0', fontWeight: '700', fontSize: 13 },
   weekGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dayButton: { flexGrow: 1, flexBasis: 92, minWidth: 82, padding: 9, borderRadius: 9, borderWidth: 1, borderColor: '#293347', backgroundColor: '#111927', alignItems: 'center', gap: 4 },
-  daySelected: { borderColor: '#2BF47A', backgroundColor: '#123524' },
+  daySelected: { borderColor: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)' },
   dayLabel: { color: '#94a3b8', fontSize: 12 },
   dayNumber: { color: '#f8fafc', fontSize: 16, fontWeight: '800' },
   dayCount: { color: '#94a3b8', fontSize: 13 },
@@ -217,11 +242,11 @@ const styles = StyleSheet.create({
   error: { color: '#fca5a5', fontSize: 12 },
   dayContent: { gap: 8, paddingTop: 8 },
   dayTitle: { fontSize: 14, fontWeight: '800', color: '#d9e7f7' },
-  weekDay: { borderTopWidth: 1, borderTopColor: '#273248', paddingTop: 12, gap: 5 },
+  weekDay: { borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', paddingTop: 12, gap: 5 },
   booking: { borderLeftWidth: 3, borderLeftColor: '#2BF47A', backgroundColor: '#111927', borderRadius: 8, padding: 11, gap: 6 },
   bookingTitle: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   time: { color: '#2BF47A', fontWeight: '800', fontSize: 13 },
   student: { color: '#f8fafc', fontWeight: '700', fontSize: 13 },
-  smallTitle: { color: '#b9cbe0', fontWeight: '700', fontSize: 12, marginTop: 5 },
+  smallTitle: { color: '#94A3B8', fontWeight: '700', fontSize: 12, marginTop: 5 },
   slot: { color: '#94a3b8', fontSize: 12 },
 });
