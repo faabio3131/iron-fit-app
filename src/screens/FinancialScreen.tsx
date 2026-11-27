@@ -5,6 +5,7 @@ import { EmptyState } from '../components/EmptyState';
 import { RequestErrorState } from '../components/RequestErrorState';
 import { api } from '../services/api';
 import { brlFromMinor } from '../utils/academy-money';
+import { chartColors } from '../design/tokens';
 
 type StudentCharge = {
   id: string;
@@ -110,6 +111,18 @@ export function FinancialScreen() {
       title="Não foi possível consultar suas cobranças"
       message={`Sem conexão ou serviço indisponível. ${error}`} onRetry={reload} /> : null}
     {!loading && !error ? <>
+      {charges.length ? (() => {
+        const parts = [
+          { key: 'PAID', label: 'Pagas', value: charges.filter((c) => c.status === 'PAID').length, color: chartColors.primary },
+          { key: 'PENDING', label: 'Pendentes', value: charges.filter((c) => c.status === 'PENDING').length, color: chartColors.warning },
+          { key: 'OVERDUE', label: 'Vencidas', value: charges.filter((c) => c.status === 'OVERDUE').length, color: chartColors.danger },
+        ].filter((part) => part.value > 0);
+        return parts.length ? <View testID="student-charges-status-bar" accessibilityRole="progressbar"
+          accessibilityLabel={'Situação das cobranças: ' + parts.map((p) => `${p.value} ${p.label.toLowerCase()}`).join(', ')}
+          style={styles.statusTrack}>
+          {parts.map((part) => <View key={part.key} style={{ flex: part.value, backgroundColor: part.color }} />)}
+        </View> : null;
+      })() : null}
       {charges.length ? <View style={styles.filters}>
         <TouchableOpacity testID="student-charges-filter-all" accessibilityRole="button"
           style={[styles.filter, filter === 'ALL' && styles.filterActive]} onPress={() => setFilter('ALL')}>
@@ -156,6 +169,7 @@ export function FinancialScreen() {
 }
 
 const styles = StyleSheet.create({
+  statusTrack: { flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: chartColors.track, marginBottom: 12 },
   scroll: { flex: 1, backgroundColor: '#06080D' }, content: { padding: 20, paddingBottom: 100 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   headingBlock: { flex: 1 },

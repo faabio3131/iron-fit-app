@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { IronDonutGauge } from './charts';
+import { chartColors } from '../design/tokens';
 import { AccessibilityInfo, AppState, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export type GuidedExercise = {
@@ -148,6 +150,18 @@ export function GuidedWorkoutSession({ session, onClose, onComplete }: {
         : null}
       {saveStatus === 'saved' ? <Action label="Voltar aos treinos" onPress={onClose} /> : null}
     </View> : <View style={styles.panel}>
+      {(() => {
+        const total = exercises.reduce((sum, item) => sum + (item.sets ?? 0), 0);
+        const done = exercises.slice(0, exerciseIndex).reduce((sum, item) => sum + (item.sets ?? 0), 0) + completedSets;
+        return total > 0 ? <View testID="guided-progress">
+          <IronDonutGauge compact size={96} centerValue={`${Math.round((done / total) * 100)}%`} centerLabel="da sessão"
+            accessibilityLabel={`Progresso da sessão: ${done} de ${total} séries concluídas`}
+            slices={[
+              { key: 'done', label: 'Séries concluídas', value: done, color: chartColors.primary },
+              { key: 'left', label: 'Séries restantes', value: total - done, color: chartColors.track },
+            ]} />
+        </View> : null;
+      })()}
       <Text style={styles.muted}>Exercício {exerciseIndex + 1} de {exercises.length}</Text>
       <Text style={styles.exerciseName} testID="guided-exercise-name">{current.exercise?.name}</Text>
       <Text style={styles.prescription}>Série {completedSets + 1} de {current.sets} · {current.reps || 'Repetições conforme orientação'}</Text>
