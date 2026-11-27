@@ -165,9 +165,9 @@ function compactBrl(minorValue: number): string {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 12 },
   card: { padding: 18, minWidth: 0 },
-  health: { flexGrow: 1, flexBasis: 360 },
-  months: { flexGrow: 1, flexBasis: 360 },
-  accounts: { flexGrow: 1, flexBasis: 300 },
+  health: { flexGrow: 1, flexShrink: 1, flexBasis: 360 },
+  months: { flexGrow: 1, flexShrink: 1, flexBasis: 360 },
+  accounts: { flexGrow: 1, flexShrink: 1, flexBasis: 300 },
   title: { color: tokens.text, fontSize: 15, fontWeight: '800' },
   hint: { color: tokens.textMuted, fontSize: 12, lineHeight: 18, marginTop: 2 },
   inner: { marginTop: 14, gap: 10 },

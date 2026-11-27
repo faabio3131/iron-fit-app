@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { chartColors, tabularNums, tokens } from '../../design/tokens';
+const chartFont = Platform.OS === 'web' ? 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif' : undefined;
 import { ChartEmpty, Legend, finite, niceMax, useMeasuredWidth } from './chart-utils';
 
 export type BarSegment = { key: string; label: string; value: number | null | undefined; color: string };
@@ -107,10 +108,10 @@ export function IronBarChart({
                 : total !== null && total > 0
                   ? <Rect x={left} y={y(total)} width={barW} height={padTop + plotH - y(total)} rx={6} fill={bar.color ?? chartColors.primary} />
                   : null}
-              <SvgText x={cx} y={total !== null ? Math.max(12, y(total) - 6) : padTop + plotH - 6} fill={total === null ? tokens.textDim : tokens.text} fontSize={10} fontWeight="700" textAnchor="middle">
+              <SvgText fontFamily={chartFont} x={cx} y={total !== null ? Math.max(12, y(total) - 6) : padTop + plotH - 6} fill={total === null ? tokens.textDim : tokens.text} fontSize={10} fontWeight="700" textAnchor="middle">
                 {total === null ? '—' : formatValue(total)}
               </SvgText>
-              <SvgText x={cx} y={height - 6} fill={tokens.textMuted} fontSize={10} textAnchor="middle">{bar.label}</SvgText>
+              <SvgText fontFamily={chartFont} x={cx} y={height - 6} fill={tokens.textMuted} fontSize={10} textAnchor="middle">{bar.label}</SvgText>
             </React.Fragment>
           );
         })}

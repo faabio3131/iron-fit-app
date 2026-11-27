@@ -476,7 +476,7 @@ function TenantCommercialWebApp() {
     />;
   }
   function studentsView() {
-    return <>{can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION') ? <Section title="Cadastrar aluno"><View style={styles.form}><Field label="Nome" value={student.name} onChangeText={(name) => setStudent((v) => ({ ...v, name }))} /><Field label="E-mail" value={student.email} onChangeText={(email) => setStudent((v) => ({ ...v, email }))} /><Field label="Telefone" value={student.phone} onChangeText={(phone) => setStudent((v) => ({ ...v, phone }))} /><Field label="CPF (opcional)" value={student.cpf} onChangeText={(cpf) => setStudent((v) => ({ ...v, cpf }))} /><Field label="Nascimento (AAAA-MM-DD)" value={student.birthDate} onChangeText={(birthDate) => setStudent((v) => ({ ...v, birthDate }))} /><Field label="Foto de perfil (URL HTTPS)" value={student.photoUrl} onChangeText={(photoUrl) => setStudent((v) => ({ ...v, photoUrl }))} /></View><Button testID="student-create" label="Cadastrar aluno" disabled={saving || !student.name.trim() || !student.email.trim()} onPress={() => void mutate(async () => { const created = await api('/students', undefined, { method: 'POST', body: JSON.stringify({ name: student.name.trim(), email: student.email.trim().toLowerCase(), ...(student.phone.trim() ? { phone: student.phone.trim() } : {}), ...(student.cpf.trim() ? { cpf: student.cpf.trim() } : {}), ...(student.birthDate.trim() ? { birthDate: student.birthDate.trim() } : {}), ...(student.photoUrl.trim() ? { photoUrl: student.photoUrl.trim() } : {}) }) }); setLastStudentInvite(created?.onboarding?.required ? created.onboarding : null); return created; }, () => setStudent({ name: '', email: '', phone: '', cpf: '', birthDate: '', photoUrl: '' }))} />{lastStudentInvite ? <View style={styles.invite}><Text style={styles.rowTitle}>Convite de ativação — exibir uma vez</Text><Text selectable style={styles.json}>{lastStudentInvite.token}</Text><Text style={styles.muted}>Expira em: {String(lastStudentInvite.expiresAt ?? '—')}</Text></View> : null}</Section> : null}<Student360Panel key={activeTenantId ?? 'sem-academia'} students={list(data.students)} canReadWorkouts={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')} canReadAccess={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')} canReadFinance={can('SUPER_ADMIN', 'OWNER') && adminStepUpActive} canEditConsents={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')} /></>;
+    return <>{can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION') ? <Section title="Cadastrar aluno"><View style={styles.form}><Field label="Nome" value={student.name} onChangeText={(name) => setStudent((v) => ({ ...v, name }))} /><Field label="E-mail" value={student.email} onChangeText={(email) => setStudent((v) => ({ ...v, email }))} /><Field label="Telefone" value={student.phone} onChangeText={(phone) => setStudent((v) => ({ ...v, phone }))} /><Field label="CPF (opcional)" value={student.cpf} onChangeText={(cpf) => setStudent((v) => ({ ...v, cpf }))} /><Field label="Nascimento (AAAA-MM-DD)" value={student.birthDate} onChangeText={(birthDate) => setStudent((v) => ({ ...v, birthDate }))} /><Field label="Foto de perfil (URL HTTPS)" value={student.photoUrl} onChangeText={(photoUrl) => setStudent((v) => ({ ...v, photoUrl }))} /></View><Button testID="student-create" label="Cadastrar aluno" disabled={saving || !student.name.trim() || !student.email.trim()} onPress={() => void mutate(async () => { const created = await api('/students', undefined, { method: 'POST', body: JSON.stringify({ name: student.name.trim(), email: student.email.trim().toLowerCase(), ...(student.phone.trim() ? { phone: student.phone.trim() } : {}), ...(student.cpf.trim() ? { cpf: student.cpf.trim() } : {}), ...(student.birthDate.trim() ? { birthDate: student.birthDate.trim() } : {}), ...(student.photoUrl.trim() ? { photoUrl: student.photoUrl.trim() } : {}) }) }); setLastStudentInvite(created?.onboarding?.required ? created.onboarding : null); return created; }, () => setStudent({ name: '', email: '', phone: '', cpf: '', birthDate: '', photoUrl: '' }))} />{lastStudentInvite ? <View style={styles.invite}><Text style={styles.rowTitle}>Convite de ativação — exibir uma vez</Text><Text selectable style={styles.json}>{lastStudentInvite.token}</Text><Text style={styles.muted}>Expira em: {String(lastStudentInvite.expiresAt ?? '—')}</Text></View> : null}</Section> : null}<Student360Panel key={'Student360Panel:' + (activeTenantId ?? 'sem-academia')} students={list(data.students)} canReadWorkouts={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')} canReadAccess={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')} canReadFinance={can('SUPER_ADMIN', 'OWNER') && adminStepUpActive} canEditConsents={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')} /></>;
   }
   function teamView() {
     return <TeamManagementPanel
@@ -509,7 +509,7 @@ function TenantCommercialWebApp() {
     />;
   }
   function assessmentsView() {
-    return <AssessmentEvolutionPanel key={activeTenantId ?? 'sem-academia'}
+    return <AssessmentEvolutionPanel key={'AssessmentEvolutionPanel:' + (activeTenantId ?? 'sem-academia')}
       students={list(data.students)}
       canCreate={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')} />;
   }
@@ -517,7 +517,7 @@ function TenantCommercialWebApp() {
     const students = list(data.students);
     const workouts = list(data.workouts);
     return <>
-      <WorkoutComposer key={activeTenantId ?? 'sem-academia'} students={students}
+      <WorkoutComposer key={'WorkoutComposer:' + (activeTenantId ?? 'sem-academia')} students={students}
         onUpdated={() => loadModule('workouts')} />
       <Section title="Treinos e revisão profissional"
         subtitle="Candidatos de IA e treinos manuais passam pela revisão humana. Examine sessões e exercícios antes de aprovar.">
@@ -572,7 +572,7 @@ function TenantCommercialWebApp() {
     </>;
   }
   function intelligenceView() {
-    return <IronIntelligencePanel key={activeTenantId ?? 'sem-academia'}
+    return <IronIntelligencePanel key={'IronIntelligencePanel:' + (activeTenantId ?? 'sem-academia')}
       students={list(data.students)} workouts={list(data.workouts)}
       canPurchaseAiCredits={can('OWNER')}
       onUpdated={() => loadModule('intelligence')} />;
@@ -581,11 +581,11 @@ function TenantCommercialWebApp() {
     const students = list(data.students);
     const slots = list(data.slots);
     return <>
-      <ScheduleCalendarPanel key={activeTenantId ?? 'sem-academia'} slots={slots}
+      <ScheduleCalendarPanel key={'ScheduleCalendarPanel:' + (activeTenantId ?? 'sem-academia')} slots={slots}
         canCheckIn={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')}
         onDateSelected={setBookingDate} refreshToken={scheduleRefresh} />
       {can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION') ?
-        <ScheduleManagementPanel key={activeTenantId ?? 'sem-academia'}
+        <ScheduleManagementPanel key={'ScheduleManagementPanel:' + (activeTenantId ?? 'sem-academia')}
           students={students} slots={slots} bookingDate={bookingDate} onDateChange={setBookingDate}
           canManageSlots={can('SUPER_ADMIN', 'OWNER', 'MANAGER')}
           onUpdated={async () => {
@@ -595,7 +595,7 @@ function TenantCommercialWebApp() {
     </>;
   }
   function accessView() {
-    return <AccessCenterPanel key={activeTenantId ?? 'sem-academia'}
+    return <AccessCenterPanel key={'AccessCenterPanel:' + (activeTenantId ?? 'sem-academia')}
       students={list(data.students)}
       credentials={list(data.credentials)}
       events={list(data.events)}
@@ -625,7 +625,7 @@ function TenantCommercialWebApp() {
     const chargeValid = !!selectedFinancialStudent && chargeMinor !== null && !!dueDate;
     return <>
       <AcademyFinanceOverview charges={charges} accounts={accounts} />
-      {can('OWNER') ? <ReceptionDeskAdmin key={activeTenantId ?? 'sem-academia'} accounts={accounts} /> : null}
+      {can('OWNER') ? <ReceptionDeskAdmin key={'ReceptionDeskAdmin:' + (activeTenantId ?? 'sem-academia')} accounts={accounts} /> : null}
       <Section title="Contas financeiras" subtitle="Caixa e contas pertencem somente à academia; cobrança da FM Tecnologia é gerida no FM Command.">
         <View style={styles.form}>
           <Field testID="finance-account-name" label="Nome da conta" value={account.name}
@@ -704,7 +704,7 @@ function TenantCommercialWebApp() {
             }));
           }} />
       </Section>
-      <AcademyChargesPanel key={activeTenantId ?? 'sem-academia'} charges={charges} accounts={accounts} selectedAccountId={selectedAccount}
+      <AcademyChargesPanel key={'AcademyChargesPanel:' + (activeTenantId ?? 'sem-academia')} charges={charges} accounts={accounts} selectedAccountId={selectedAccount}
         onUpdated={() => { void loadModule('financial'); }}
         saving={saving}
         onPay={(chargeId, accountId, paymentMethod) => {
@@ -744,9 +744,9 @@ function TenantCommercialWebApp() {
   }
   function content() {
     if (isRestrictedAdminModule(active) && !adminStepUpActive) return adminGateView();
-    if (active === 'reception') return <ReceptionDesk key={activeTenantId ?? 'sem-academia'} students={list(data.students)} />;
-    if (active === 'alerts') return <ManagerAlertsPanel key={activeTenantId ?? 'sem-academia'} />;
-    if (active === 'overview') return overview(); if (active === 'onboarding') return onboardingView(); if (active === 'students') return studentsView(); if (active === 'team') return teamView(); if (active === 'equipment') return equipmentView(); if (active === 'exercises') return exercisesView(); if (active === 'assessments') return assessmentsView(); if (active === 'workouts') return workoutsView(); if (active === 'intelligence') return intelligenceView(); if (active === 'aggregator') return <AggregatorHubPanel key={activeTenantId ?? 'sem-academia'} canManage={can('SUPER_ADMIN', 'OWNER', 'MANAGER')} />; if (active === 'schedule') return scheduleView(); if (active === 'access') return accessView(); if (active === 'communication') return <CommunicationCenterPanel key={activeTenantId ?? 'sem-academia'} canManageAutomations={can('SUPER_ADMIN', 'OWNER', 'MANAGER')} />; if (active === 'financial') return financialView(); if (active === 'fiscal') return <FiscalCenter canManageA1={can('OWNER')} />; if (active === 'saasBilling') return <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} />; if (active === 'security') return <AccountSecurityPanel />; if (active === 'privacy') return <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} />; if (active === 'entitlements') return entitlementsView(); if (active === 'integrations') return <IntegrationCredentialsPanel canStartOAuth={can('OWNER')} />; return creatorView();
+    if (active === 'reception') return <ReceptionDesk key={'ReceptionDesk:' + (activeTenantId ?? 'sem-academia')} students={list(data.students)} />;
+    if (active === 'alerts') return <ManagerAlertsPanel key={'ManagerAlertsPanel:' + (activeTenantId ?? 'sem-academia')} />;
+    if (active === 'overview') return overview(); if (active === 'onboarding') return onboardingView(); if (active === 'students') return studentsView(); if (active === 'team') return teamView(); if (active === 'equipment') return equipmentView(); if (active === 'exercises') return exercisesView(); if (active === 'assessments') return assessmentsView(); if (active === 'workouts') return workoutsView(); if (active === 'intelligence') return intelligenceView(); if (active === 'aggregator') return <AggregatorHubPanel key={'AggregatorHubPanel:' + (activeTenantId ?? 'sem-academia')} canManage={can('SUPER_ADMIN', 'OWNER', 'MANAGER')} />; if (active === 'schedule') return scheduleView(); if (active === 'access') return accessView(); if (active === 'communication') return <CommunicationCenterPanel key={activeTenantId ?? 'sem-academia'} canManageAutomations={can('SUPER_ADMIN', 'OWNER', 'MANAGER')} />; if (active === 'financial') return financialView(); if (active === 'fiscal') return <FiscalCenter canManageA1={can('OWNER')} />; if (active === 'saasBilling') return <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} />; if (active === 'security') return <AccountSecurityPanel />; if (active === 'privacy') return <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} />; if (active === 'entitlements') return entitlementsView(); if (active === 'integrations') return <IntegrationCredentialsPanel canStartOAuth={can('OWNER')} />; return creatorView();
   }
 
   // Sidebar agrupada em 5 categorias (mesmos módulos, keys, testIDs, papéis e

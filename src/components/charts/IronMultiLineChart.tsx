@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { chartColors, tabularNums, tokens } from '../../design/tokens';
+const chartFont = Platform.OS === 'web' ? 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif' : undefined;
 import { ChartEmpty, finite, smoothPath, useMeasuredWidth } from './chart-utils';
 
 export type LineSeries = {
@@ -107,7 +108,7 @@ export function IronMultiLineChart({
           );
         })}
         {labels.map((label, i) => (i % labelEvery === 0 || i === labels.length - 1 ? (
-          <SvgText key={`${label}-${i}`} x={x(i)} y={height - 6} fill={tokens.textDim} fontSize={10} textAnchor="middle">{label}</SvgText>
+          <SvgText fontFamily={chartFont} key={`${label}-${i}`} x={x(i)} y={height - 6} fill={tokens.textDim} fontSize={10} textAnchor="middle">{label}</SvgText>
         ) : null))}
       </Svg>
       <View style={styles.points}>
