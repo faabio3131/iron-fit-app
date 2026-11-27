@@ -386,34 +386,50 @@ test('OWNER resends the original receipt only for an eligible paid invoice; no r
   expect(readonly.queryByTestId('iron-receipt-resend-0')).toBeNull();
 });
 
-test.each(['success','unavailable'] as const)('keeps owner receipt when canonical refresh is %s', async outcome => {
-  let reads = 0;
-  const review = {targetPlanCode:offer.planCode, interval:'monthly', termsHash:'a'.repeat(64),
-    amountDueNowMinor:15000, renewalMinor:offer.amountMinor, renewalAt:'2027-01-01T00:00:00Z'};
-  mockApi.mockImplementation(async (path: string, _session?: unknown, options?: {body:string}) => {
-    if (path === '/saas-billing/authority') return authority;
-    if (path === '/saas-billing/current') return {authority};
-    if (path === '/commercial/billing/offers') return {plans:[startOffer, offer]};
-    if (path === '/commercial/billing/plan-change') return JSON.parse(options!.body).termsHash ?
-      {...review,status:'awaiting_authorization'} : review;
-    if (path === '/commercial/billing/current') {
-      reads++;
-      if (reads === 2 && outcome === 'unavailable') throw Error('offline');
-      return {source:'FM_COMMAND_CANONICAL',authority:'FM_COMMAND',checkedAt:'2026-11-26T10:00:00Z',
-        settlementConfirmedByThisView:false,invoices:[],subscription:{planCode:'IRON_START',planName:'Start',
-          interval:'monthly',status:'active',paidThrough:'2027-01-01T00:00:00Z',
-          scheduleObservedAt:'2026-11-26T10:00:00Z',
-          nextPaymentAt:reads === 1 ? '2027-01-01T00:00:00Z' : '2027-02-01T00:00:00Z'}};
-    }
-    throw Error('unexpected path ' + path);
+describe('upgrade at renewal', () => {
+  const day = 86_400_000;
+  const setup = (paidThroughOffsetDays: number) => {
+    const paidThrough = new Date(Date.now() + paidThroughOffsetDays * day).toISOString();
+    const posts: Array<Record<string, unknown>> = [];
+    mockApi.mockImplementation(async (path: string, _session?: unknown, options?: {body:string}) => {
+      if (path === '/saas-billing/authority') return authority;
+      if (path === '/saas-billing/current') return {authority};
+      if (path === '/commercial/billing/offers') return {plans:[startOffer, offer]};
+      if (path === '/commercial/billing/current') return {source:'FM_COMMAND_CANONICAL',authority:'FM_COMMAND',
+        checkedAt:new Date().toISOString(),settlementConfirmedByThisView:false,invoices:[],
+        subscription:{planCode:'IRON_START',planName:'Start',interval:'monthly',status:'active',paidThrough}};
+      if (path === '/commercial/billing/checkout') { posts.push(JSON.parse(options!.body)); return {
+        checkoutUrl: url, provider: 'CAKTO', productCode: 'IRON_FIT_CORE', pendingConfirmation: true }; }
+      if (path === '/commercial/billing/plan-change') throw Error('difference flow must not be called');
+      throw Error('unexpected path ' + path);
+    });
+    return posts;
+  };
+
+  test('inside the window the owner buys the higher plan through its own Cakto checkout', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const posts = setup(2);
+    const view = render(<SaasBillingPanel canPurchase />);
+    const button = await view.findByTestId('iron-upgrade-buy-IRON_PRO');
+    expect(button.props.accessibilityState.disabled).toBe(false);
+    expect(view.getByText(/Sem cobrança de diferença/)).toBeTruthy();
+    expect(view.queryByTestId('iron-cakto-buy-IRON_PRO')).toBeNull();
+    fireEvent.press(button);
+    await waitFor(() => expect(open).toHaveBeenCalledWith(url));
+    expect(posts).toHaveLength(1);
+    expect(posts[0].planCode).toBe('IRON_PRO');
+    open.mockRestore();
   });
-  const view = render(<SaasBillingPanel canPurchase />);
-  fireEvent.press(await view.findByText('Ver condições da troca'));
-  fireEvent.press(await view.findByText('Solicitar troca de plano'));
-  if (outcome === 'success') await view.findByText('01/02/2027');
-  else await view.findByText(/aguarda autorização.*Atualize o painel/);
-  expect(view.getByText(/Solicitação registrada/)).toBeTruthy();
-  expect(reads).toBe(2);
+
+  test('before the window the change is shown with its opening date and cannot start', async () => {
+    const posts = setup(20);
+    const view = render(<SaasBillingPanel canPurchase />);
+    const button = await view.findByTestId('iron-upgrade-buy-IRON_PRO');
+    expect(button.props.accessibilityState.disabled).toBe(true);
+    expect(view.getByText(/fica disponível a partir de/)).toBeTruthy();
+    fireEvent.press(button);
+    expect(posts).toHaveLength(0);
+  });
 });
 
 test('offers plan change only as an upgrade, never a downgrade', async () => {

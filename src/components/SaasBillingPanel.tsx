@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { IronPlanChange } from './IronPlanChange';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
 import { colors } from '../theme/colors';
@@ -125,6 +124,30 @@ type BillingState = {
   authority?: BillingAuthority;
 };
 
+function UpgradeAtRenewal({ offer, upgrade, loading, resume, onPress }: {
+  offer: CommercialOffer; upgrade: { open: boolean; opensAt: string; renewalAt: string };
+  loading: boolean; resume: boolean; onPress: () => void;
+}) {
+  const busy = loading || !upgrade.open;
+  return <View testID={'iron-upgrade-' + offer.planCode}>
+    <Text style={styles.muted}>
+      {upgrade.open
+        ? 'Mude para este plano agora: o novo período começa em ' + readableDate(upgrade.renewalAt) + ', quando termina o período já pago. Sem cobrança de diferença.'
+        : 'A mudança para este plano fica disponível a partir de ' + readableDate(upgrade.opensAt) + ', nos ' + UPGRADE_WINDOW_DAYS + ' dias antes da renovação em ' + readableDate(upgrade.renewalAt) + '.'}
+    </Text>
+    <TouchableOpacity testID={'iron-upgrade-buy-' + offer.planCode} accessibilityRole="button"
+      accessibilityState={{ disabled: busy }} disabled={busy}
+      style={[styles.button, busy && styles.disabled]} onPress={onPress}>
+      <Text style={styles.buttonText}>{loading ? 'Preparando...' : upgrade.open
+        ? (resume ? 'Retomar checkout na Cakto' : 'Mudar para ' + offer.name + ' na renovação')
+        : 'Disponível a partir de ' + readableDate(upgrade.opensAt)}</Text>
+    </TouchableOpacity>
+  </View>;
+}
+
+/** Must match IRON_UPGRADE_WINDOW_DAYS in FM Command, which enforces it. */
+export const UPGRADE_WINDOW_DAYS = 5;
+
 const statuses: Record<string, string> = {
   ACTIVE: 'Ativa', TRIALING: 'Em avaliação', PENDING_CHECKOUT: 'Aguardando contratação',
   PAST_DUE: 'Pagamento em atraso', SUSPENDED: 'Suspensa', CANCELED: 'Cancelada',
@@ -155,6 +178,8 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   canPurchase?: boolean;
 }) {
   const [authority, setAuthority] = useState<BillingAuthority | null>(null);
+  // Clock for the upgrade window, read when the official state is loaded (not during render).
+  const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [canonical, setCanonical] = useState<CanonicalBillingReadback | null>(null);
   const [canonicalError, setCanonicalError] = useState('');
@@ -173,7 +198,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   // Unlike React state, this prevents duplicate synchronous rapid presses.
   const checkoutInFlight = useRef(false);
   const load = useCallback(async () => {
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setCheckedAt(Date.now());
     try {
       const [authorityResponse, current] = await Promise.all([
         api('/saas-billing/authority'),
@@ -235,15 +260,6 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     return () => clearTimeout(timer);
   }, [load]);
 
-  // Registering a request changes billing state. Keep its receipt mounted while
-  // reading the authoritative subscription; entitlement changes arrive at settlement.
-  async function refreshAfterPlanRequest() {
-    const official: unknown = await api('/commercial/billing/current');
-    if (!validCanonicalBilling(official)) throw new Error('INVALID_COMMAND_READBACK');
-    setCanonical(official);
-    setCanonicalError('');
-  }
-
   async function refresh() {
     setNotice('');
     await load();
@@ -255,7 +271,8 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   }
 
   async function beginCheckout(offer: CommercialOffer) {
-    if (!canPurchase || checkoutLoading || checkoutInFlight.current || !validOffer(offer) || !canOpenOffer(offer)) return;
+    if (!canPurchase || checkoutLoading || checkoutInFlight.current || !validOffer(offer) ||
+        !(canOpenOffer(offer) || upgradeAtRenewal(offer)?.open)) return;
     checkoutInFlight.current = true;
     setCheckoutLoading(true);
     setNotice('');
@@ -344,6 +361,19 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   // same-cycle official offer; without it no change is offered (fail closed).
   const currentOffer = offers.find((o) => o.planCode === currentSubscription?.planCode && o.interval === currentSubscription?.interval);
   const isUpgradeOffer = (offer: CommercialOffer) => !!currentOffer && offer.amountMinor > currentOffer.amountMinor;
+  // The higher plan is bought for the next cycle, through its own Cakto checkout,
+  // during the last UPGRADE_WINDOW_DAYS before renewal. FM Command enforces the
+  // same window and starts the new paid period when the current one ends.
+  const upgradeAtRenewal = (offer: CommercialOffer) => {
+    if (currentStatus !== 'ACTIVE' || currentSubscription?.interval !== offer.interval ||
+        currentSubscription.planCode === offer.planCode || !isUpgradeOffer(offer)) return null;
+    const renewal = currentSubscription.paidThrough ? Date.parse(currentSubscription.paidThrough) : NaN;
+    if (!Number.isFinite(renewal)) return null;
+    const opensAt = renewal - UPGRADE_WINDOW_DAYS * 86_400_000;
+    const now = checkedAt ?? 0;
+    return { open: now >= opensAt && now < renewal, opensAt: new Date(opensAt).toISOString(),
+      renewalAt: new Date(renewal).toISOString() };
+  };
 
   return <View testID="saas-billing-panel">
     <GlowCard style={styles.card}>
@@ -370,7 +400,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     {authority && !loading && canPurchase ? <GlowCard style={styles.card}>
       <Text style={styles.title}>Contratar IRON FIT CORE</Text>
       <Text style={styles.muted}>Veja os valores oficiais de contratação. A compra é vinculada à sua academia e finalizada na Cakto.</Text>
-      {existingContract ? <Text testID="iron-existing-contract" style={styles.muted}>Você já possui uma assinatura registrada. Uma nova contratação não substitui o contrato atual. Consulte a gestão da assinatura abaixo; a troca de plano depende das opções autorizadas.</Text> : null}
+      {existingContract ? <Text testID="iron-existing-contract" style={styles.muted}>Você já possui uma assinatura registrada. Uma nova contratação não substitui o contrato atual. Para subir de plano, a mudança abre nos {UPGRADE_WINDOW_DAYS} dias antes da renovação; descer de plano não está disponível.</Text> : null}
       {pendingContract ? <Text style={styles.muted}>Há uma contratação pendente. Retome a oferta correspondente à fatura já gerada.</Text> : null}
       {offersError ? <Text testID="iron-cakto-offers-unavailable" style={styles.warning}>{offersError}</Text> : null}
       {offers.map((offer) => <View key={offer.planCode + ':' + offer.interval} style={styles.offerRow}>
@@ -378,15 +408,14 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
           <Text style={styles.offerTitle}>{offer.name} · {offer.interval === 'monthly' ? 'Mensal' : 'Anual'}</Text>
           <Text style={styles.offerPrice}>{money(offer.amountMinor, offer.currency)}</Text>
         </View>
-        <TouchableOpacity testID={'iron-cakto-buy-' + offer.planCode} accessibilityRole="button"
+        {upgradeAtRenewal(offer) ? <UpgradeAtRenewal offer={offer} upgrade={upgradeAtRenewal(offer)!}
+          loading={checkoutLoading} resume={checkoutPendingKey === offerAttemptKey(offer)}
+          onPress={() => { void beginCheckout(offer); }} /> : <TouchableOpacity testID={'iron-cakto-buy-' + offer.planCode} accessibilityRole="button"
           accessibilityState={{ disabled: checkoutLoading || !canOpenOffer(offer) }}
           disabled={checkoutLoading || !canOpenOffer(offer)} style={[styles.button, (checkoutLoading || !canOpenOffer(offer)) && styles.disabled]}
           onPress={() => { void beginCheckout(offer); }}>
           <Text style={styles.buttonText}>{checkoutLoading ? 'Preparando...' : !canOpenOffer(offer) ? 'Indisponível para o contrato atual' : pendingContract || checkoutPendingKey === offerAttemptKey(offer) ? 'Retomar checkout na Cakto' : 'Contratar na Cakto'}</Text>
-        </TouchableOpacity>
-        {currentStatus === 'ACTIVE' && currentSubscription?.interval === offer.interval &&
-          currentSubscription.planCode !== offer.planCode && isUpgradeOffer(offer) ?
-          <IronPlanChange onCommercialStateChanged={refreshAfterPlanRequest} key={currentSubscription.planCode + offerAttemptKey(offer)} planCode={offer.planCode} interval={offer.interval} /> : null}
+        </TouchableOpacity>}
       </View>)}
       {checkoutPendingKey ? <Text testID="iron-cakto-await-webhook" style={styles.warning}>Pagamento aguardando confirmação oficial. Use “Atualizar situação” após a aprovação.</Text> : null}
     </GlowCard> : null}
