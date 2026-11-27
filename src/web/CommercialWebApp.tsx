@@ -21,6 +21,7 @@ import { AccessCenterPanel } from '../components/AccessCenterPanel';
 import { OperationsCockpitPanel, type CockpitShortcut } from '../components/OperationsCockpitPanel';
 import { OnboardingWorkspace } from '../components/OnboardingWorkspace';
 import { AcademyChargesPanel } from '../components/AcademyChargesPanel';
+import { AcademyFinanceOverview } from '../components/AcademyFinanceOverview';
 import { PrivacyCenter } from './PrivacyCenter';
 import { IronIntelligencePanel } from '../components/IronIntelligencePanel';
 import { AggregatorHubPanel } from '../components/AggregatorHubPanel';
@@ -623,6 +624,7 @@ function TenantCommercialWebApp() {
       subscriptionMinor !== null && (!studentPlan.nextBillingAt.trim() || !!subscriptionDate);
     const chargeValid = !!selectedFinancialStudent && chargeMinor !== null && !!dueDate;
     return <>
+      <AcademyFinanceOverview charges={charges} accounts={accounts} />
       {can('OWNER') ? <ReceptionDeskAdmin key={activeTenantId ?? 'sem-academia'} accounts={accounts} /> : null}
       <Section title="Contas financeiras" subtitle="Caixa e contas pertencem somente à academia; cobrança da FM Tecnologia é gerida no FM Command.">
         <View style={styles.form}>
