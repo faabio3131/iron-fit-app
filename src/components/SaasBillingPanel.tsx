@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { IronPlanChange } from './IronPlanChange';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
 import { colors } from '../theme/colors';
@@ -234,6 +235,15 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     return () => clearTimeout(timer);
   }, [load]);
 
+  // Registering a request changes billing state. Keep its receipt mounted while
+  // reading the authoritative subscription; entitlement changes arrive at settlement.
+  async function refreshAfterPlanRequest() {
+    const official: unknown = await api('/commercial/billing/current');
+    if (!validCanonicalBilling(official)) throw new Error('INVALID_COMMAND_READBACK');
+    setCanonical(official);
+    setCanonicalError('');
+  }
+
   async function refresh() {
     setNotice('');
     await load();
@@ -369,6 +379,9 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
           onPress={() => { void beginCheckout(offer); }}>
           <Text style={styles.buttonText}>{checkoutLoading ? 'Preparando...' : !canOpenOffer(offer) ? 'Indisponível para o contrato atual' : pendingContract || checkoutPendingKey === offerAttemptKey(offer) ? 'Retomar checkout na Cakto' : 'Contratar na Cakto'}</Text>
         </TouchableOpacity>
+        {currentStatus === 'ACTIVE' && currentSubscription?.interval === offer.interval &&
+          currentSubscription.planCode !== offer.planCode ?
+          <IronPlanChange onCommercialStateChanged={refreshAfterPlanRequest} key={currentSubscription.planCode + offerAttemptKey(offer)} planCode={offer.planCode} interval={offer.interval} /> : null}
       </View>)}
       {checkoutPendingKey ? <Text testID="iron-cakto-await-webhook" style={styles.warning}>Pagamento aguardando confirmação oficial. Use “Atualizar situação” após a aprovação.</Text> : null}
     </GlowCard> : null}
@@ -468,16 +481,16 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
   heading: { flexGrow: 1, flexBasis: 190, gap: 4 },
   title: { color: colors.accent, fontSize: 17, fontWeight: '800' },
-  muted: { color: '#afbed0', fontSize: 12, lineHeight: 18 },
+  muted: { color: '#c3cfdd', fontSize: 14, lineHeight: 21 },
   warning: { color: '#f3c18b', fontSize: 12, lineHeight: 18 },
   error: { color: '#fca5a5', fontSize: 12 },
   authority: { backgroundColor: colors.surface, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 8 },
   authorityTitle: { color: colors.text, fontWeight: '800', fontSize: 13 },
-  button: { alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 9 },
+  button: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, justifyContent: 'center', backgroundColor: colors.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 9 },
   buttonText: { color: colors.onAccent, fontWeight: '800', fontSize: 12 },
   disabled: { opacity: 0.45 },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderBottomWidth: 1, borderBottomColor: '#29384c', paddingVertical: 10 },
-  statusLabel: { color: '#a8b9cc', fontSize: 12 },
+  statusLabel: { color: '#c3cfdd', fontSize: 13, flexShrink: 1 },
   statusValue: { color: '#f0f7fa', fontWeight: '800', fontSize: 12, textAlign: 'right', flexShrink: 1 },
   offerRow: { paddingVertical: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: '#29384c' },
   offerHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
