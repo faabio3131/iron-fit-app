@@ -25,6 +25,7 @@ import { PrivacyCenter } from './PrivacyCenter';
 import { IronIntelligencePanel } from '../components/IronIntelligencePanel';
 import { AggregatorHubPanel } from '../components/AggregatorHubPanel';
 import { GlowCard } from '../components/GlowCard';
+import { layout, tokens } from '../design/tokens';
 import { CreatorNetworkWorkspace } from './CreatorNetworkWorkspace';
 import { ScheduleWorkspace } from './ScheduleWorkspace';
 import { AccessCenterWorkspace } from './AccessCenterWorkspace';
@@ -70,6 +71,14 @@ const modules: ModuleDefinition[] = [
   { key: 'entitlements', label: 'Plano e configurações', icon: 'layers-outline', roles: ['SUPER_ADMIN', 'OWNER'] },
   { key: 'integrations', label: 'Integrações', icon: 'git-network-outline', roles: ['SUPER_ADMIN', 'OWNER'] },
   { key: 'creator', label: 'Rede de Criadores', icon: 'images-outline', roles: ['OWNER', 'MANAGER'], entitlement: ['content.external_youtube', 'content.iron_managed', 'content.tenant_private'] },
+];
+
+const NAV_GROUPS: { group: string; modules: string[] }[] = [
+  { group: 'Operação', modules: ['overview', 'alerts', 'onboarding', 'reception', 'schedule', 'access'] },
+  { group: 'Alunos & Treino', modules: ['students', 'workouts', 'assessments', 'exercises', 'equipment'] },
+  { group: 'Inteligência & Canais', modules: ['intelligence', 'communication', 'aggregator', 'creator'] },
+  { group: 'Financeiro & Fiscal', modules: ['financial', 'fiscal', 'saasBilling'] },
+  { group: 'Governança', modules: ['team', 'entitlements', 'integrations', 'security', 'privacy'] },
 ];
 
 function list(value: any): any[] {
@@ -738,10 +747,24 @@ function TenantCommercialWebApp() {
     if (active === 'overview') return overview(); if (active === 'onboarding') return onboardingView(); if (active === 'students') return studentsView(); if (active === 'team') return teamView(); if (active === 'equipment') return equipmentView(); if (active === 'exercises') return exercisesView(); if (active === 'assessments') return assessmentsView(); if (active === 'workouts') return workoutsView(); if (active === 'intelligence') return intelligenceView(); if (active === 'aggregator') return <AggregatorHubPanel key={activeTenantId ?? 'sem-academia'} canManage={can('SUPER_ADMIN', 'OWNER', 'MANAGER')} />; if (active === 'schedule') return scheduleView(); if (active === 'access') return accessView(); if (active === 'communication') return <CommunicationCenterPanel key={activeTenantId ?? 'sem-academia'} canManageAutomations={can('SUPER_ADMIN', 'OWNER', 'MANAGER')} />; if (active === 'financial') return financialView(); if (active === 'fiscal') return <FiscalCenter canManageA1={can('OWNER')} />; if (active === 'saasBilling') return <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} />; if (active === 'security') return <AccountSecurityPanel />; if (active === 'privacy') return <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} />; if (active === 'entitlements') return entitlementsView(); if (active === 'integrations') return <IntegrationCredentialsPanel canStartOAuth={can('OWNER')} />; return creatorView();
   }
 
+  // Sidebar agrupada em 5 categorias (mesmos módulos, keys, testIDs, papéis e
+  // entitlements). No modo compacto a lista horizontal segue a mesma ordem.
+  function navButton(item: ModuleDefinition) {
+    const selected = active === item.key;
+    return <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected }} key={item.key} testID={`nav-${item.key}`} style={[styles.navItem, selected && styles.navActive]} onPress={() => setActive(item.key)}><Ionicons name={item.icon} size={18} color={selected ? tokens.accent : tokens.textMuted} /><Text style={[styles.navText, selected && styles.navTextActive]}>{item.label}</Text></TouchableOpacity>;
+  }
+  function navigation() {
+    const groups = NAV_GROUPS.map((group) => ({ group: group.group, items: group.modules.map((key) => visible.find((item) => item.key === key)).filter((item): item is ModuleDefinition => !!item) }));
+    const grouped = new Set(NAV_GROUPS.flatMap((group) => group.modules));
+    const rest = visible.filter((item) => !grouped.has(item.key));
+    if (compact) return [...groups.flatMap((group) => group.items), ...rest].map(navButton);
+    return <>{groups.filter((group) => group.items.length).map((group) => <View key={group.group} style={styles.navGroup}><Text style={styles.navGroupTitle}>{group.group}</Text>{group.items.map(navButton)}</View>)}{rest.length ? <View style={styles.navGroup}>{rest.map(navButton)}</View> : null}</>;
+  }
+
   const topBar = <View style={[styles.top, narrow && styles.topNarrow]}><IronBrand compact mobile={narrow} /><View style={[styles.actions, narrow && styles.actionsNarrow]}>{can('OWNER', 'MANAGER') ? <ManagerAlertBell onOpen={() => setActive('alerts')} /> : null}<Text numberOfLines={1} style={[styles.muted, narrow && styles.userNameNarrow]}>{profile?.name ?? profile?.email ?? 'Usuário'}</Text><Button testID="commercial-logout" secondary label="Sair" onPress={() => { void logout(); }} /></View></View>;
   if (!shellReady) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={styles.contentInner}>{error ? <Text style={styles.error}>{error}</Text> : <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Validando assinatura, período gratuito e funcionalidades disponíveis…</Text></View>}</View></View>;
-  if (blocked) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{visible.map((item) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: active === item.key }} key={item.key} testID={`nav-${item.key}`} style={[styles.navItem, active === item.key && styles.navActive]} onPress={() => setActive(item.key)}><Ionicons name={item.icon} size={18} color={active === item.key ? '#2BF47A' : '#94a3b8'} /><Text style={[styles.navText, active === item.key && styles.navTextActive]}>{item.label}</Text></TouchableOpacity>)}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.warning} testID="subscription-blocked"><Text style={styles.warningTitle}>Acesso comercial limitado</Text><Text style={styles.muted}>Seu acesso operacional está limitado. O período gratuito terminou ou a assinatura está inativa ou suspensa. As operações permanecem bloqueadas até a regularização. Assinatura IRON e Segurança continuam disponíveis para recuperação.</Text></View><Section title="Estado comercial"><Text style={styles.muted}>Avaliação: {trial?.status === 'EXPIRED' ? 'Expirada' : trial?.status === 'INACTIVE' ? 'Inativa' : trial?.status === 'TRIALING' ? 'Em andamento' : 'Situação não confirmada'}</Text><Text style={styles.muted}>Assinatura: {subscription?.status === 'SUSPENDED' ? 'Suspensa' : subscription?.status === 'CANCELED' ? 'Cancelada' : subscription?.status === 'ACTIVE' ? 'Ativa' : 'Situação não confirmada'}</Text></Section>{active === 'security' ? <AccountSecurityPanel /> : active === 'privacy' ? <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} /> : active === 'saasBilling' && can('SUPER_ADMIN', 'OWNER') ? (adminStepUpActive ? <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} /> : adminGateView()) : <Section title="Recuperação de acesso" subtitle="Selecione Segurança, Privacidade ou Assinatura IRON nas áreas permitidas ao seu perfil."><Text style={styles.muted}>A operação da academia permanece bloqueada até o backend confirmar a situação comercial.</Text></Section>}</ScrollView></View></View>;
-  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{visible.map((item) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: active === item.key }} key={item.key} testID={`nav-${item.key}`} style={[styles.navItem, active === item.key && styles.navActive]} onPress={() => setActive(item.key)}><Ionicons name={item.icon} size={18} color={active === item.key ? '#2BF47A' : '#94a3b8'} /><Text style={[styles.navText, active === item.key && styles.navTextActive]}>{item.label}</Text></TouchableOpacity>)}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>Gestão operacional da academia</Text></View><Button secondary label="Atualizar" onPress={() => { void loadModule(active); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loading ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : content()}</ScrollView></View></View>;
+  if (blocked) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.warning} testID="subscription-blocked"><Text style={styles.warningTitle}>Acesso comercial limitado</Text><Text style={styles.muted}>Seu acesso operacional está limitado. O período gratuito terminou ou a assinatura está inativa ou suspensa. As operações permanecem bloqueadas até a regularização. Assinatura IRON e Segurança continuam disponíveis para recuperação.</Text></View><Section title="Estado comercial"><Text style={styles.muted}>Avaliação: {trial?.status === 'EXPIRED' ? 'Expirada' : trial?.status === 'INACTIVE' ? 'Inativa' : trial?.status === 'TRIALING' ? 'Em andamento' : 'Situação não confirmada'}</Text><Text style={styles.muted}>Assinatura: {subscription?.status === 'SUSPENDED' ? 'Suspensa' : subscription?.status === 'CANCELED' ? 'Cancelada' : subscription?.status === 'ACTIVE' ? 'Ativa' : 'Situação não confirmada'}</Text></Section>{active === 'security' ? <AccountSecurityPanel /> : active === 'privacy' ? <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} /> : active === 'saasBilling' && can('SUPER_ADMIN', 'OWNER') ? (adminStepUpActive ? <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} /> : adminGateView()) : <Section title="Recuperação de acesso" subtitle="Selecione Segurança, Privacidade ou Assinatura IRON nas áreas permitidas ao seu perfil."><Text style={styles.muted}>A operação da academia permanece bloqueada até o backend confirmar a situação comercial.</Text></Section>}</ScrollView></View></View>;
+  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>Gestão operacional da academia</Text></View><Button secondary label="Atualizar" onPress={() => { void loadModule(active); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loading ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : content()}</ScrollView></View></View>;
 }
 
 const styles = StyleSheet.create({
@@ -754,38 +777,40 @@ const styles = StyleSheet.create({
   adminPasswordHelp: { color: '#A1A6AE', fontSize: 11, lineHeight: 16, marginTop: 6 },
   adminGateMfaField: { width: '100%', minWidth: 0 },
   helper: { color: '#94a3b8', fontSize: 11, lineHeight: 16, marginTop: 6 },
-  app: { flex: 1, backgroundColor: '#080c17' },
-  top: { minHeight: 72, padding: 18, backgroundColor: '#101625', borderBottomWidth: 1, borderBottomColor: '#273248', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  app: { flex: 1, backgroundColor: tokens.bg },
+  top: { minHeight: layout.topbarHeight, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: tokens.bgAlt, borderBottomWidth: 1, borderBottomColor: tokens.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   topNarrow: { minHeight: 68, flexWrap: 'nowrap', paddingHorizontal: 10, gap: 6 },
   brand: { color: '#f8fafc', fontSize: 22, fontWeight: '900', letterSpacing: 3 },
   body: { flex: 1, flexDirection: 'row' },
   bodyCompact: { flexDirection: 'column' },
-  nav: { width: 240, flexGrow: 0, flexShrink: 0, backgroundColor: '#0d1321', paddingVertical: 10 },
+  nav: { width: layout.sidebarWidth, flexGrow: 0, flexShrink: 0, backgroundColor: tokens.bgAlt, borderRightWidth: 1, borderRightColor: tokens.border, paddingVertical: 12, paddingHorizontal: 8 },
+  navGroup: { marginBottom: 14 },
+  navGroupTitle: { color: tokens.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase', paddingHorizontal: 12, paddingBottom: 4 },
   navCompact: { width: '100%', maxWidth: '100%', minWidth: 0, maxHeight: 72 },
   navHorizontal: { alignItems: 'center' },
-  navItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11, margin: 4, borderRadius: 9 },
-  navActive: { backgroundColor: '#0f2a1c' },
-  navText: { color: '#cbd5e1', fontWeight: '600' },
-  navTextActive: { color: '#2BF47A' },
+  navItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 9, marginVertical: 1, marginHorizontal: 4, borderRadius: 10, borderWidth: 1, borderColor: 'transparent' },
+  navActive: { backgroundColor: tokens.accentSoft, borderColor: 'rgba(43, 244, 122, 0.28)' },
+  navText: { color: '#CBD5E1', fontWeight: '600', fontSize: 13 },
+  navTextActive: { color: tokens.accent },
   content: { flex: 1 },
-  contentInner: { padding: 22, width: '100%', maxWidth: 1400, alignSelf: 'center' },
+  contentInner: { padding: 22, width: '100%', maxWidth: layout.maxContentWidth, alignSelf: 'center' },
   contentInnerCompact: { padding: 12 },
   pageHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 },
-  title: { color: '#f8fafc', fontSize: 26, fontWeight: '800' },
+  title: { color: tokens.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
 
   // Blocos/seções: a borda e o brilho no hover vêm do GlowCard; aqui só
   // o espaçamento interno e o título em verde (identidade do produto).
   section: { padding: 16, marginBottom: 12 },
-  sectionTitle: { color: '#2BF47A', fontSize: 17, fontWeight: '800', marginBottom: 6 },
+  sectionTitle: { color: tokens.accent, fontSize: 15, fontWeight: '800', marginBottom: 6 },
   sectionBody: { marginTop: 8 },
 
   // Linha de registro (era JSON cru; agora campo a campo, legível)
   rowList: { gap: 8 },
   row: { padding: 12, marginBottom: 0 },
-  rowTitle: { color: '#f1f5f9', fontWeight: '700', marginBottom: 4 },
+  rowTitle: { color: tokens.text, fontWeight: '700', marginBottom: 4 },
   rowFields: { marginTop: 6, gap: 4 },
   rowField: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 2 },
-  rowFieldLabel: { color: '#94a3b8', fontSize: 12 },
+  rowFieldLabel: { color: tokens.textMuted, fontSize: 12 },
   rowFieldValue: { color: '#e2e8f0', fontSize: 12, fontWeight: '600', textAlign: 'right', flexShrink: 1 },
   json: { color: '#94a3b8', fontSize: 11, lineHeight: 16 },
 
@@ -793,9 +818,9 @@ const styles = StyleSheet.create({
   form: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginVertical: 10 },
   fieldWrap: { minWidth: 180, flexGrow: 1, flexBasis: 210 },
   label: { color: '#c0ccda', fontSize: 13, fontWeight: '700', marginBottom: 5 },
-  input: { minHeight: 44, color: '#f8fafc', backgroundColor: '#0b1120', borderWidth: 1, borderColor: '#2a3650', borderRadius: 9, padding: 10 },
-  button: { minHeight: 44, alignSelf: 'flex-start', backgroundColor: '#2BF47A', borderRadius: 9, paddingHorizontal: 13, paddingVertical: 10, marginTop: 4 },
-  secondary: { backgroundColor: '#172033', borderWidth: 1, borderColor: '#334155' },
+  input: { minHeight: 44, color: tokens.text, backgroundColor: tokens.surfaceAlt, borderWidth: 1, borderColor: tokens.borderStrong, borderRadius: layout.radii.input, padding: 10 },
+  button: { minHeight: 44, alignSelf: 'flex-start', backgroundColor: tokens.accent, borderRadius: layout.radii.button, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4, justifyContent: 'center' },
+  secondary: { backgroundColor: tokens.surfaceAlt, borderWidth: 1, borderColor: tokens.borderStrong },
   buttonText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   buttonTextOnAccent: { color: '#04140b' },
   disabled: { opacity: 0.45 },
@@ -803,8 +828,8 @@ const styles = StyleSheet.create({
   actionsNarrow: { flexShrink: 1, minWidth: 0, flexWrap: 'nowrap', gap: 6 },
   userNameNarrow: { flexShrink: 1, minWidth: 0, maxWidth: 135, fontSize: 11 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 10 },
-  chip: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: '#334155', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 7 },
-  chipActive: { backgroundColor: '#123524', borderColor: '#2BF47A' },
+  chip: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: tokens.borderStrong, backgroundColor: tokens.surfaceAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chipActive: { backgroundColor: tokens.accentSoft, borderColor: tokens.accent },
   chipText: { color: '#cbd5e1', fontSize: 12 },
   chipTextActive: { color: '#2BF47A', fontWeight: '700' },
   invite: { backgroundColor: '#0b2a1e', borderWidth: 1, borderColor: '#14532d', borderRadius: 10, padding: 12, marginTop: 12 },
