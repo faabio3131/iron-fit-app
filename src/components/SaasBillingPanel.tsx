@@ -340,6 +340,11 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   const canOpenOffer = (offer: CommercialOffer) => !existingContract &&
     (!pendingContract || (currentSubscription?.planCode === offer.planCode && currentSubscription?.interval === offer.interval));
 
+  // Commercial rule: only upgrades are offered. The current price comes from the
+  // same-cycle official offer; without it no change is offered (fail closed).
+  const currentOffer = offers.find((o) => o.planCode === currentSubscription?.planCode && o.interval === currentSubscription?.interval);
+  const isUpgradeOffer = (offer: CommercialOffer) => !!currentOffer && offer.amountMinor > currentOffer.amountMinor;
+
   return <View testID="saas-billing-panel">
     <GlowCard style={styles.card}>
       <View style={styles.header}>
@@ -380,7 +385,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
           <Text style={styles.buttonText}>{checkoutLoading ? 'Preparando...' : !canOpenOffer(offer) ? 'Indisponível para o contrato atual' : pendingContract || checkoutPendingKey === offerAttemptKey(offer) ? 'Retomar checkout na Cakto' : 'Contratar na Cakto'}</Text>
         </TouchableOpacity>
         {currentStatus === 'ACTIVE' && currentSubscription?.interval === offer.interval &&
-          currentSubscription.planCode !== offer.planCode ?
+          currentSubscription.planCode !== offer.planCode && isUpgradeOffer(offer) ?
           <IronPlanChange onCommercialStateChanged={refreshAfterPlanRequest} key={currentSubscription.planCode + offerAttemptKey(offer)} planCode={offer.planCode} interval={offer.interval} /> : null}
       </View>)}
       {checkoutPendingKey ? <Text testID="iron-cakto-await-webhook" style={styles.warning}>Pagamento aguardando confirmação oficial. Use “Atualizar situação” após a aprovação.</Text> : null}
