@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatCivilDate } from '../utils/civil-date';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { EmptyState } from '../components/EmptyState';
@@ -19,9 +20,7 @@ type StudentCharge = {
 };
 
 function fmtDate(value?: string | null) {
-  if (!value) return 'Não informado';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Não informado' : date.toLocaleDateString('pt-BR');
+  return formatCivilDate(value);
 }
 
 function fmtMoney(value: unknown) {

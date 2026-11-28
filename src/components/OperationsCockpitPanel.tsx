@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatCivilDate } from '../utils/civil-date';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { brlFromMinor } from '../utils/academy-money';
@@ -42,9 +43,7 @@ function number(value: number | undefined) {
 }
 function date(value?: string) {
   if (!value) return 'Não informado';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? 'Não informado' : parsed.toLocaleDateString('pt-BR',
-    /^\d{4}-\d{2}-\d{2}$/.test(value) ? { timeZone: 'UTC' } : undefined);
+  return formatCivilDate(value);
 }
 function Kpi({ label, value, note, testID, accent, trend }: { label: string; value: number | undefined; note: string; testID?: string; accent?: string; trend?: React.ReactNode }) {
   return <GlowCard style={trend ? [styles.kpi, styles.kpiWide] : styles.kpi} testID={testID}>

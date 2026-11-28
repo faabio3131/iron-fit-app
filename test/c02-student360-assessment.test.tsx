@@ -93,7 +93,7 @@ test('C02 Evolução compares two real measurements and stops invalid percentage
   const view = render(<AssessmentEvolutionPanel students={students} canCreate />);
   fireEvent.press(view.getByTestId('assessment-select-student-a'));
   await waitFor(() => expect(view.getByTestId('assessment-weight-delta')).toBeTruthy());
-  expect(view.getByText(/-1.0 kg/)).toBeTruthy();
+  expect(view.getByText(/-1,0 kg/)).toBeTruthy();
   expect(view.getByText(/Cintura: 80 cm/)).toBeTruthy();
   fireEvent.changeText(view.getByTestId('assessment-weight'), '-10');
   expect(view.getByTestId('assessment-validation')).toBeTruthy();

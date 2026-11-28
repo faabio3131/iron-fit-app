@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatCivilDate } from '../utils/civil-date';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { EmptyState } from '../components/EmptyState';
@@ -8,8 +9,8 @@ import { CheckInScreen } from './CheckInScreen';
 
 function fmtDate(value?: string) {
   if (!value) return '';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString('pt-BR');
+  const formatted = formatCivilDate(value, '');
+  return formatted || String(value);
 }
 
 const bookingStatusLabels: Record<string, string> = {
