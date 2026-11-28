@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { dedupeExercises, levelLabel } from '../utils/labels';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { GlowCard } from './GlowCard';
@@ -16,6 +17,15 @@ function Action({ label, testID, disabled, onPress }: {
   return <TouchableOpacity testID={testID} accessibilityRole="button" disabled={disabled} onPress={onPress}
     style={[styles.button, disabled && styles.disabled]}><Text style={styles.buttonText}>{label}</Text></TouchableOpacity>;
 }
+function fold(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim(); }
+function sameKey(a: string, b: string) { return fold(a) === fold(b); }
+function uniqueByKey(values: string[]) {
+  const map = new Map<string, string>();
+  for (const v of values) { const k = fold(v); const cur = map.get(k); if (!cur || /[^\x00-\x7f]/.test(v)) map.set(k, cur && /[^\x00-\x7f]/.test(cur) ? cur : v); }
+  return [...map.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+const GROUP_FIX: Record<string, string> = { biceps: 'Bíceps', triceps: 'Tríceps', gluteos: 'Glúteos', quadriceps: 'Quadríceps', abdomen: 'Abdômen' };
+function groupLabel(value: string) { return GROUP_FIX[fold(value)] ?? value; }
 function warning(value: unknown): string[] {
   if (!value || typeof value !== 'object') return [];
   if (Array.isArray(value)) return value.filter((x): x is string => typeof x === 'string').slice(0, 12);
@@ -48,11 +58,12 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
   const [videoUrl, setVideoUrl] = useState('');
   const [caution, setCaution] = useState('');
 
-  const groups = useMemo(() => Array.from(new Set(exercises.map((x) => x.muscleGroup).filter((x): x is string => !!x))).sort(), [exercises]);
-  const levels = useMemo(() => Array.from(new Set(exercises.map((x) => x.level).filter((x): x is string => !!x))).sort(), [exercises]);
+  // Grupos/níveis iguais com grafia diferente ("Biceps"/"Bíceps", "Intermediario") viram uma opção só.
+  const groups = useMemo(() => uniqueByKey(exercises.map((x) => x.muscleGroup).filter((x): x is string => !!x).map(groupLabel)), [exercises]);
+  const levels = useMemo(() => uniqueByKey(exercises.map((x) => x.level).filter((x): x is string => !!x).map((l) => levelLabel(l))), [exercises]);
   const [pageSize, setPageSize] = useState(60);
-  const filtered = (serverRows ?? exercises).filter((x) =>
-    (!group || x.muscleGroup === group) && (!level || x.level === level) &&
+  const filtered = dedupeExercises(serverRows ?? exercises).filter((x) =>
+    (!group || (x.muscleGroup && sameKey(groupLabel(x.muscleGroup), group))) && (!level || (x.level && sameKey(levelLabel(x.level), level))) &&
     [x.name, x.muscleGroup, x.movement].some((v) => (v ?? '').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))),
   );
   const visible = filtered.slice(0, pageSize);
@@ -106,7 +117,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
         accessibilityLabel="Exercícios da biblioteca por grupo muscular"
         bars={(() => {
           const counts = new Map<string, number>();
-          for (const x of exercises) { const key = x.muscleGroup || 'Grupo não informado'; counts.set(key, (counts.get(key) ?? 0) + 1); }
+          for (const x of exercises) { const key = x.muscleGroup ? groupLabel(x.muscleGroup) : 'Sem grupo definido'; counts.set(key, (counts.get(key) ?? 0) + 1); }
           return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, value]) => ({ label, value }));
         })()} /> : null}
       <TextInput testID="exercise-search" value={search} onChangeText={setSearch} style={styles.input}
@@ -133,7 +144,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
         return <View key={x.id} style={styles.card2}>
           <Text style={styles.exerciseName}>{x.name}</Text>
           <Text style={styles.muted}>
-            {x.muscleGroup ?? 'Grupo não informado'} · {x.movement ?? 'Movimento não informado'} · {x.level ?? 'Nível não informado'}
+            {[x.muscleGroup ? groupLabel(x.muscleGroup) : null, x.movement, x.level ? levelLabel(x.level) : null].filter(Boolean).join(' · ') || 'Grupo, movimento e nível a definir na curadoria'}
           </Text>
           <Text style={styles.muted}>Utilizado em {x._count?.workoutExercises ?? 0} prescrição(ões) de treino.</Text>
           {notes.length ? <View style={styles.caution}>

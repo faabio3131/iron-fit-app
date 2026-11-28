@@ -15,6 +15,19 @@ type TeamMember = {
   permissions?: string[];
   canManage?: boolean;
 };
+const PERMISSION_AREA: Record<string, string> = {
+  auth: 'Acesso', users: 'Equipe', tenants: 'Academia', roles: 'Funções', students: 'Alunos', assessments: 'Avaliações',
+  equipments: 'Equipamentos', workouts: 'Treinos', ai: 'IRON Intelligence', schedules: 'Agenda', access: 'Acessos',
+  billing: 'Assinatura IRON', financial: 'Financeiro', communication: 'Comunicação', audit: 'Auditoria',
+};
+const PERMISSION_ACTION: Record<string, string> = {
+  read: 'consultar', write: 'editar', delete: 'excluir', approve: 'aprovar', generate: 'gerar', send: 'enviar', login: 'entrar',
+};
+export function permissionLabel(code: string): string {
+  const [area, action] = code.split(':');
+  if (!action) return code;
+  return `${PERMISSION_AREA[area] ?? area}: ${PERMISSION_ACTION[action] ?? action}`;
+}
 const roleLabel: Record<TeamRole, string> = {
   MANAGER: 'Gerente', RECEPTION: 'Recepção', TRAINER: 'Treinador',
 };
@@ -114,14 +127,14 @@ export function TeamManagementPanel({ members, actorRoles, rosterLoaded = true, 
         const active = member.membershipActive === true;
         return <View key={member.id} style={styles.entry}>
           <Text style={styles.memberName}>{member.name}</Text>
-          <Text style={styles.muted}>{member.email} · {role && role in roleLabel ? roleLabel[role] : 'Papel não editável'}</Text>
+          <Text style={styles.muted}>{member.email} · {member.roleName === 'OWNER' ? 'Proprietário' : role && role in roleLabel ? roleLabel[role] : 'Função não editável'}</Text>
           <Text style={active ? styles.success : styles.warning}>
             Vínculo: {active ? 'Ativo' : 'Desativado'} · Conta: {member.accountActive !== false ? 'Ativa' : 'Inativa'}
           </Text>
           <Text style={styles.label}>Permissões efetivas informadas pelo servidor</Text>
           {member.permissions?.length ? <View style={styles.tags}>
-            {member.permissions.map((permission) => <Text key={permission} style={styles.tag}>{permission}</Text>)}
-          </View> : <Text style={styles.muted}>Nenhuma permissão retornada.</Text>}
+            {member.permissions.map((permission) => <Text key={permission} style={styles.tag}>{permissionLabel(permission)}</Text>)}
+          </View> : <Text style={styles.muted}>{member.roleName === 'OWNER' ? 'Acesso completo de proprietário (áreas financeiras e administrativas exigem confirmação de senha).' : 'Permissões definidas pela função.'}</Text>}
           {manageable ? <>
             <View style={styles.actions}>
               {allowedRoles.map((candidate) => <Action key={candidate}
@@ -151,7 +164,7 @@ export function TeamManagementPanel({ members, actorRoles, rosterLoaded = true, 
               </View>
               : <Action testID={`team-status-toggle-${member.id}`} label={active ? 'Desativar acesso' : 'Reativar acesso'}
                   disabled={working || !rosterLoaded} onPress={() => setPending({ id: member.id, kind: 'status', next: !active })} />}
-          </> : <Text style={styles.muted}>Este membro está fora do seu escopo de gerenciamento ou a conta não está ativa.</Text>}
+          </> : <Text style={styles.muted}>{member.roleName === 'OWNER' ? 'O proprietário não é alterado pela gestão de equipe.' : member.accountActive === false ? 'A conta deste membro não está ativa.' : 'Este membro está fora do seu escopo de gerenciamento.'}</Text>}
         </View>;
       })}
     </GlowCard>
