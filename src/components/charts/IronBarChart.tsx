@@ -56,6 +56,9 @@ export function IronBarChart({
   if (!bars.length || !known.length) return <ChartEmpty message={emptyMessage} height={orientation === 'horizontal' ? 80 : height} testID={testID} />;
   const maxValue = niceMax(Math.max(...known));
   const average = known.reduce((a, b) => a + b, 0) / known.length;
+  // Médias pequenas (ex.: 0,1 presença/dia) não viram "0".
+  const averageText = Number.isInteger(average) || average >= 10 ? formatValue(Math.round(average))
+    : average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   if (orientation === 'horizontal') {
     return (
@@ -87,7 +90,7 @@ export function IronBarChart({
   const y = (value: number) => padTop + plotH - (value / maxValue) * plotH;
 
   return (
-    <View onLayout={onLayout} testID={testID} accessibilityLabel={`${accessibilityLabel}. Média: ${formatValue(Math.round(average))}.`}>
+    <View onLayout={onLayout} testID={testID} accessibilityLabel={`${accessibilityLabel}. Média: ${averageText}.`}>
       <Svg width={width} height={height}>
         {bars.map((bar, index) => {
           const cx = padX + slot * index + slot / 2;
@@ -121,7 +124,7 @@ export function IronBarChart({
       </Svg>
       <Legend items={[
         ...(legend ?? []),
-        ...(showAverage && known.length > 1 ? [{ label: averageLabel, color: chartColors.secondary, value: formatValue(Math.round(average)) }] : []),
+        ...(showAverage && known.length > 1 ? [{ label: averageLabel, color: chartColors.secondary, value: averageText }] : []),
       ]} />
     </View>
   );
