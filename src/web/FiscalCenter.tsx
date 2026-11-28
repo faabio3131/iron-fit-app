@@ -824,7 +824,7 @@ const styles = StyleSheet.create({
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   field: { flexGrow: 1, flexBasis: 260, minWidth: 220 },
   label: { color: '#A1A6AE', fontSize: 12, fontWeight: '800', marginTop: 7, marginBottom: 4 },
-  input: { color: '#EEF1F5', backgroundColor: '#08080A', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
   textArea: { minHeight: 82, textAlignVertical: 'top' },
   button: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: '#19B95D', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9, marginTop: 8 },
   secondaryButton: { backgroundColor: '#101416', borderWidth: 1, borderColor: '#292C31' },

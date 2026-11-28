@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, ViewStyle 
 import { GlowCard } from './GlowCard';
 import { brlFromMinor } from '../utils/academy-money';
 import { chartColors, layout, tabularNums, tokens } from '../design/tokens';
-import { IronAreaChart, IronBarChart, IronDonutGauge, IronSparkline } from './charts';
+import { IronAreaChart, IronBarChart, IronDonutGauge, IronSparkline, movingAverage } from './charts';
 
 type Summary = {
   students?: { total?: number; active?: number; inactive?: number };
@@ -47,7 +47,7 @@ function date(value?: string) {
     /^\d{4}-\d{2}-\d{2}$/.test(value) ? { timeZone: 'UTC' } : undefined);
 }
 function Kpi({ label, value, note, testID, accent, trend }: { label: string; value: number | undefined; note: string; testID?: string; accent?: string; trend?: React.ReactNode }) {
-  return <GlowCard style={styles.kpi} testID={testID}>
+  return <GlowCard style={trend ? [styles.kpi, styles.kpiWide] : styles.kpi} testID={testID}>
     <View style={styles.kpiTop}><Text style={styles.kpiLabel}>{label}</Text>{trend}</View>
     <Text style={[styles.kpiValue, tabularNums, accent ? { color: accent } : null]}>{number(value)}</Text>
     <Text style={styles.kpiNote}>{note}</Text></GlowCard>;
@@ -111,9 +111,9 @@ export function OperationsCockpitPanel({ academyName, operatorName, summary, att
         <Kpi label="Treinos em elaboração" value={summary?.workouts?.drafts} note="Ainda não aprovados" accent={chartColors.warning} />
         {checkins.length ? <Kpi label="Presenças na semana" value={checkinValues.reduce((a, b) => a + b, 0)} note="Check-ins confirmados em 7 dias"
           trend={<IronSparkline values={checkinValues} accessibilityLabel="Tendência de presenças nos últimos 7 dias" />} /> : null}
-        {financialAuthorized && revenueValues.some((v) => v !== null) ? <GlowCard style={styles.kpi}>
+        {financialAuthorized && revenueValues.some((v) => v !== null) ? <GlowCard style={[styles.kpi, styles.kpiWide]}>
           <View style={styles.kpiTop}><Text style={styles.kpiLabel}>Recebido em 30 dias</Text>
-            <IronSparkline values={revenueValues} accessibilityLabel="Tendência de recebimentos nos últimos 30 dias" /></View>
+            <IronSparkline values={movingAverage(revenueValues, 7)} accessibilityLabel="Tendência de recebimentos nos últimos 30 dias" /></View>
           <Text style={[styles.kpiValue, styles.kpiMoney, tabularNums]}>{brlFromMinor(revenueValues.reduce<number>((a, b) => a + (b ?? 0), 0))}</Text>
           <Text style={styles.kpiNote}>Recebimentos confirmados da academia</Text>
         </GlowCard> : null}
@@ -263,9 +263,10 @@ const styles = StyleSheet.create({
   title: { color: tokens.text, fontSize: 15, fontWeight: '800' },
   subtitle: { color: tokens.text, fontSize: 13, fontWeight: '800', marginTop: 10 },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  kpi: { padding: 16, flexGrow: 1, flexBasis: 180, gap: 4, backgroundColor: tokens.surfaceAlt },
-  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 30 },
-  kpiLabel: { color: tokens.textMuted, fontWeight: '600', fontSize: 12 },
+  kpi: { padding: 16, flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 128, gap: 4, backgroundColor: tokens.surfaceAlt },
+  kpiWide: { flexBasis: 300 },
+  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 30 },
+  kpiLabel: { color: tokens.textMuted, fontWeight: '600', fontSize: 12, flexShrink: 1 },
   kpiValue: { color: tokens.text, fontWeight: '900', fontSize: 28, letterSpacing: -0.8 },
   kpiMoney: { fontSize: 22 },
   kpiNote: { color: tokens.textDim, fontSize: 12, lineHeight: 18 },

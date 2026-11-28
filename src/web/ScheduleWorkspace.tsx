@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: '#EEF1F5', fontSize: 15, fontWeight: '900' },
   cardSubtitle: { color: '#A1A6AE', fontSize: 13, lineHeight: 18, marginTop: 2, marginBottom: 8 },
   fieldLabel: { color: '#A1A6AE', fontSize: 12, fontWeight: '800', marginBottom: 4, marginTop: 5 },
-  input: { color: '#EEF1F5', backgroundColor: '#08080A', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
   studentPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
   studentChip: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderColor: '#292C31', backgroundColor: '#08080A', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
   studentChipActive: { borderColor: '#2BF47A', backgroundColor: '#12271B' },

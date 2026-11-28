@@ -136,3 +136,18 @@ test('design system bans the legacy purple everywhere in src', () => {
   });
   expect(offenders).toEqual([]);
 });
+
+describe('polimento — escala e curva', () => {
+  const { niceMax, smoothPath } = require('../src/components/charts/chart-utils');
+  it('niceMax deixa ~15% de folga com passo limpo', () => {
+    expect(niceMax(2100)).toBe(2500);
+    expect(niceMax(1300)).toBe(1500);
+    expect(niceMax(80)).toBe(95);
+  });
+  it('curva monótona não ultrapassa a linha de base', () => {
+    const d: string = smoothPath([{ x: 0, y: 100 }, { x: 10, y: 0 }, { x: 20, y: 100 }, { x: 30, y: 100 }]);
+    const ys = d.replace(/[MC,]/g, ' ').trim().split(/\s+/).map(Number).filter((_, i) => i % 2 === 1);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  });
+});

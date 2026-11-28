@@ -221,7 +221,7 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
 
 const styles = StyleSheet.create({
   block: { padding: 16, marginBottom: 12 }, blockBody: { marginTop: 10, gap: 9 },
-  heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  heading: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   title: { color: '#f8fafc', fontSize: 19, fontWeight: '800' },
   white: { color: '#e2e8f0', fontSize: 13 },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },

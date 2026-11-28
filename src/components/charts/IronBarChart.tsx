@@ -130,7 +130,7 @@ export function IronBarChart({
 const styles = StyleSheet.create({
   hList: { gap: 8 },
   hRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  hLabel: { width: 120, color: tokens.textMuted, fontSize: 12 },
+  hLabel: { width: '30%', minWidth: 96, maxWidth: 210, color: tokens.textMuted, fontSize: 12 },
   hTrack: { flex: 1, height: 10, borderRadius: 999, backgroundColor: chartColors.track, overflow: 'hidden' },
   hFill: { height: '100%', borderRadius: 999 },
   hValue: { minWidth: 44, textAlign: 'right', color: tokens.text, fontSize: 12, fontWeight: '700' },

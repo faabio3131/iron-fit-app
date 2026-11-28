@@ -73,10 +73,10 @@ export function IronArcGauge({
       </View>
       {capacity > 0 ? (
         <View style={styles.segmentWrap}>
-          <View style={styles.segmentTrack}>
-            {included !== null && included > 0 ? <View style={[styles.segment, { flex: included, backgroundColor: chartColors.primary }]} /> : null}
-            {extra !== null && extra > 0 ? <View style={[styles.segment, { flex: extra, backgroundColor: chartColors.secondary }]} /> : null}
-          </View>
+          {extra !== null && extra > 0 ? <View style={styles.segmentTrack}>
+            {included !== null && included > 0 ? <View style={[styles.segment, { flex: included, backgroundColor: 'rgba(148, 163, 184, 0.45)' }]} /> : null}
+            <View style={[styles.segment, { flex: extra, backgroundColor: chartColors.secondary }]} />
+          </View> : null}
           <View style={styles.segmentLegend}>
             <Text style={[styles.segmentText, tabularNums]}>Incluída no plano: {included === null ? '—' : formatInteger(included)}</Text>
             <Text style={[styles.segmentText, tabularNums]}>Extra: {extra === null ? '—' : formatInteger(extra)}</Text>

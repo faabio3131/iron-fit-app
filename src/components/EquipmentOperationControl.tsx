@@ -28,7 +28,7 @@ export function EquipmentOperationControl({ id, status, canManage, onUpdated }: 
 
   return <View style={styles.root}>
     <Text style={styles.label}>Situação operacional</Text>
-    <Text style={styles.status}>{known ? labels[status] : 'Não informada'}</Text>
+    <Text style={[styles.status, status === 'OPERATIONAL' ? styles.pillOk : status === 'MAINTENANCE' ? styles.pillWarn : status === 'OUT_OF_SERVICE' ? styles.pillBad : styles.pillNeutral]}>{known ? labels[status] : 'Não informada'}</Text>
     {canManage && known ? <View style={styles.actions}>
       {(['MAINTENANCE', 'OUT_OF_SERVICE', 'OPERATIONAL'] as OperationalStatus[]).filter((next) => next !== status).map((next) =>
         <TouchableOpacity key={next} accessibilityRole="button" accessibilityLabel={`${labels[next]}: atualizar equipamento`}
@@ -45,7 +45,11 @@ export function EquipmentOperationControl({ id, status, canManage, onUpdated }: 
 
 const styles = StyleSheet.create({
   root: { gap: 8, marginTop: 8 }, label: { color: colors.textMuted, fontSize: 12 },
-  status: { color: colors.text, fontWeight: '600' }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  status: { fontWeight: '700', fontSize: 12, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, overflow: 'hidden' },
+  pillOk: { color: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)', borderColor: 'rgba(43, 244, 122, 0.3)' },
+  pillWarn: { color: '#FBBF24', backgroundColor: 'rgba(251, 191, 36, 0.12)', borderColor: 'rgba(251, 191, 36, 0.3)' },
+  pillBad: { color: '#F87171', backgroundColor: 'rgba(248, 113, 113, 0.12)', borderColor: 'rgba(248, 113, 113, 0.3)' },
+  pillNeutral: { color: colors.textMuted, backgroundColor: 'rgba(148, 163, 184, 0.1)', borderColor: 'rgba(148, 163, 184, 0.24)' }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, minHeight: 44 },
   actionText: { color: colors.accent, fontWeight: '600' }, disabled: { opacity: 0.5 }, error: { color: colors.danger },
 });

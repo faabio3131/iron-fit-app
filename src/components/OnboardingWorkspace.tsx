@@ -106,7 +106,7 @@ export function OnboardingWorkspace({ state, name, timezone, saving, onNameChang
 }
 const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12, gap: 10 },
-  title: { color: '#2BF47A', fontWeight: '800', fontSize: 17 },
+  title: { color: '#F1F5F9', fontWeight: '800', fontSize: 17 },
   muted: { color: '#a8b9ca', fontSize: 12, lineHeight: 18 },
   progress: { color: '#f1f9f3', fontWeight: '800', fontSize: 14 },
   warning: { color: '#f7c58a', fontSize: 12, lineHeight: 18 },
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   stepTitle: { color: '#f0f6f9', fontWeight: '800', fontSize: 13 },
   fields: { gap: 7 },
   label: { color: '#c5d2e0', fontSize: 12, fontWeight: '700' },
-  input: { color: '#f9fafb', backgroundColor: '#0d1522', padding: 10, borderColor: '#3e4f5f', borderWidth: 1, borderRadius: 8 },
+  input: { color: '#f9fafb', backgroundColor: '#121826', padding: 10, borderColor: '#3e4f5f', borderWidth: 1, borderRadius: 8 },
   button: { alignSelf: 'flex-start', backgroundColor: '#2BF47A', paddingHorizontal: 13, paddingVertical: 11, borderRadius: 9 },
   buttonText: { color: '#071b0c', fontWeight: '800', fontSize: 12 },
   secondary: { backgroundColor: '#172a35', borderColor: '#34505d', borderWidth: 1 },
