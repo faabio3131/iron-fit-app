@@ -124,11 +124,13 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
 
   const rows = serverRows ?? catalog;
   const categories = useMemo(() => Array.from(new Set(catalog.map((c) => c.category).filter((c): c is string => !!c))).sort(), [catalog]);
-  const visible = rows.filter((row) =>
+  const [catalogPage, setCatalogPage] = useState(60);
+  const matching = rows.filter((row) =>
     (!category || row.category === category) &&
     [row.name, row.manufacturerName, row.modelName, row.metadata?.manufacturerName, row.metadata?.modelName]
       .some((value) => (value ?? '').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))),
-  ).slice(0, 70);
+  );
+  const visible = matching.slice(0, catalogPage);
   const selectedIds = new Set(inventory.map((i) => i.catalogItemId).filter(Boolean));
 
   async function perform(action: () => Promise<unknown>, success: string, reset?: () => void) {
@@ -215,6 +217,10 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
         </View> : null}</React.Fragment>;
       })}
       {visible.length === 0 ? <Text style={styles.muted}>Nenhum item corresponde aos filtros.</Text> : null}
+      {matching.length > visible.length ? <View style={styles.actions}>
+        <Text style={styles.muted}>Exibindo {visible.length} de {matching.length} itens do catálogo.</Text>
+        <Action testID="equipment-catalog-more" label={`Mostrar mais ${Math.min(60, matching.length - visible.length)}`} onPress={() => setCatalogPage((n) => n + 60)} />
+      </View> : null}
     </Block> : <Text style={styles.muted}>Catálogo indisponível para este plano.</Text>}
 
     {canSuggest ? <Block title="Sugerir equipamento ao catálogo" subtitle="Propostas passam por governança da FM. A sugestão não publica um item.">
