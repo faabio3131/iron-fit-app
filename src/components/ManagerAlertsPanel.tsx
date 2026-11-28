@@ -88,6 +88,23 @@ export function ManagerAlertsPanel() {
     try { await api(`/manager-alerts/preferences/${item.category}`, undefined, { method: 'PUT', body: JSON.stringify({ [key]: !item[key] }) }); setNotice('Preferência salva; o painel interno permanece ativo.'); await load(); }
     catch (reason) { setError(errorMessage(reason)); } finally { setSaving(''); }
   }
+  // Depois de gerar o QR, consulta a situação real a cada 5 s até conectar
+  // (ou o QR expirar), sem depender de o usuário clicar em Atualizar.
+  useEffect(() => {
+    if (!qr) return undefined;
+    let live = true;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 120_000) { clearInterval(timer); return; }
+      void api('/integrations/evolution/status').then((connection) => {
+        if (!live || !connection || typeof connection.status !== 'string') return;
+        if (connection.status === 'CONNECTED') {
+          clearInterval(timer); setQr(null); setEvolution(connection); setNotice('WhatsApp conectado.');
+        }
+      }).catch(() => undefined);
+    }, 5_000);
+    return () => { live = false; clearInterval(timer); };
+  }, [qr]);
   async function connect() {
     setSaving('evolution'); setQr(null); setError('');
     try { const result = await api('/integrations/evolution/connect', undefined, { method: 'POST' }); const image = result?.qr?.base64; setQr(typeof image === 'string' ? image.startsWith('data:') ? image : `data:image/png;base64,${image}` : null); setEvolution({ configured: true, status: result?.status }); setNotice('QR gerado; ele não será armazenado pelo IRON.'); }

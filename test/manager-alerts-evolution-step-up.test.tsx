@@ -46,3 +46,20 @@ it('senha recusada mantém o formulário e não conecta', async () => {
   await view.findByText('Senha atual inválida.');
   expect(view.getByTestId('evolution-step-up')).toBeTruthy();
 });
+
+it('depois do QR, consulta a situação e mostra Conectado sem clicar em Atualizar', async () => {
+  jest.useFakeTimers();
+  let statusCalls = 0;
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/integrations/evolution/connect') return { status: 'QR_PENDING', qr: { base64: 'abc' } };
+    if (path === '/integrations/evolution/status') { statusCalls += 1; return { configured: true, status: statusCalls > 1 ? 'CONNECTED' : 'DISCONNECTED' }; }
+    return [];
+  });
+  const view = render(<ManagerAlertsPanel />);
+  fireEvent.press(await view.findByTestId('evolution-connect'));
+  await view.findByLabelText('QR Code para conectar o WhatsApp');
+  jest.advanceTimersByTime(5_000);
+  await waitFor(() => expect(view.getByText('Situação: Conectado')).toBeTruthy());
+  expect(view.queryByLabelText('QR Code para conectar o WhatsApp')).toBeNull();
+  jest.useRealTimers();
+});
