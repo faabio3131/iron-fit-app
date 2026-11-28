@@ -124,11 +124,13 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
 
   const rows = serverRows ?? catalog;
   const categories = useMemo(() => Array.from(new Set(catalog.map((c) => c.category).filter((c): c is string => !!c))).sort(), [catalog]);
-  const visible = rows.filter((row) =>
+  const [catalogPage, setCatalogPage] = useState(60);
+  const matching = rows.filter((row) =>
     (!category || row.category === category) &&
     [row.name, row.manufacturerName, row.modelName, row.metadata?.manufacturerName, row.metadata?.modelName]
       .some((value) => (value ?? '').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))),
-  ).slice(0, 70);
+  );
+  const visible = matching.slice(0, catalogPage);
   const selectedIds = new Set(inventory.map((i) => i.catalogItemId).filter(Boolean));
 
   async function perform(action: () => Promise<unknown>, success: string, reset?: () => void) {
@@ -199,22 +201,26 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
       </ScrollView>
       {visible.map((item) => {
         const selected = selectedIds.has(item.id) || item.selected === true;
-        return <TouchableOpacity key={item.id} accessibilityRole="button" testID={`equipment-item-${item.id}`}
+        return <React.Fragment key={item.id}><TouchableOpacity accessibilityRole="button" testID={`equipment-item-${item.id}`}
           onPress={() => { setSelectedCatalogEquipment(item.id); setPendingDeselect(''); }}
           style={[styles.entry, selectedCatalogEquipment === item.id && styles.selected]}>
           <Text style={styles.white}>{item.name}</Text>
           <Text style={styles.muted}>{categoryLabel(item.category) ?? 'Outros'} · {selected ? 'No inventário' : 'Disponível'}</Text>
           <Text style={styles.muted}>{item.manufacturerName ?? item.metadata?.manufacturerName ?? 'Fabricante não informado'}
             {item.modelName ?? item.metadata?.modelName ? ` · ${item.modelName ?? item.metadata?.modelName}` : ''}</Text>
-        </TouchableOpacity>;
+        </TouchableOpacity>
+        {canManage && selectedCatalogEquipment === item.id && !selected ? <View style={styles.inlineAdd}>
+          <Action testID="equipment-catalog-select" label={`Adicionar ${item.name} ao inventário`} disabled={busy}
+            onPress={() => { void perform(() => api('/equipments/catalog/selection', undefined, {
+              method: 'POST', body: JSON.stringify({ catalogItemIds: [selectedCatalogEquipment] }),
+            }), 'Equipamento adicionado ao inventário.', () => { setSelectedCatalogEquipment(''); setServerRows(null); }); }} />
+        </View> : null}</React.Fragment>;
       })}
       {visible.length === 0 ? <Text style={styles.muted}>Nenhum item corresponde aos filtros.</Text> : null}
-      {canManage && selectedCatalogEquipment && !selectedIds.has(selectedCatalogEquipment) &&
-        !rows.find((x) => x.id === selectedCatalogEquipment)?.selected ?
-        <Action testID="equipment-catalog-select" label="Adicionar ao inventário" disabled={busy}
-          onPress={() => { void perform(() => api('/equipments/catalog/selection', undefined, {
-            method: 'POST', body: JSON.stringify({ catalogItemIds: [selectedCatalogEquipment] }),
-          }), 'Equipamento adicionado.', () => { setSelectedCatalogEquipment(''); setServerRows(null); }); }} /> : null}
+      {matching.length > visible.length ? <View style={styles.actions}>
+        <Text style={styles.muted}>Exibindo {visible.length} de {matching.length} itens do catálogo.</Text>
+        <Action testID="equipment-catalog-more" label={`Mostrar mais ${Math.min(60, matching.length - visible.length)}`} onPress={() => setCatalogPage((n) => n + 60)} />
+      </View> : null}
     </Block> : <Text style={styles.muted}>Catálogo indisponível para este plano.</Text>}
 
     {canSuggest ? <Block title="Sugerir equipamento ao catálogo" subtitle="Propostas passam por governança da FM. A sugestão não publica um item.">
@@ -276,6 +282,7 @@ const styles = StyleSheet.create({
   accent: { color: '#2BF47A', fontSize: 12, marginBottom: 8 },
   error: { color: '#fca5a5', fontSize: 12, marginBottom: 8 },
   input: { borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', backgroundColor: '#121826', color: '#f8fafc', padding: 10 },
+  inlineAdd: { paddingVertical: 8, paddingHorizontal: 8 },
   inventoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   inventoryCard: { flexGrow: 1, flexShrink: 1, flexBasis: 340, minWidth: 0, backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', borderRadius: 12, padding: 14, gap: 4 },
   actionDanger: { borderColor: 'rgba(248, 113, 113, 0.4)', backgroundColor: 'rgba(248, 113, 113, 0.08)' },

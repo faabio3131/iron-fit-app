@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatCivilDate } from '../utils/civil-date';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
@@ -19,9 +20,7 @@ type Props = {
   onUpdated?: () => void;
 };
 function date(value?: string | null) {
-  if (!value) return 'Não informado';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? 'Não informado' : d.toLocaleDateString('pt-BR');
+  return formatCivilDate(value);
 }
 function recordedAmount(value?: number) { return brlFromMinor(value); }
 const statusLabels: Record<string,string> = {

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LoginScreen } from '../screens/LoginScreen';
 import { PasswordRecoveryScreen } from '../screens/PasswordRecoveryScreen';
 import { TrialSignupScreen } from './TrialSignupScreen';
+import { StudentInviteScreen } from './StudentInviteScreen';
 
 type Mode = 'login' | 'trial' | 'recovery';
 
@@ -25,10 +26,31 @@ function currentTrialEntryMode(): Mode {
   return initialTrialEntryMode(runtime.location?.href);
 }
 
+/** Convite de primeiro acesso do aluno: ?convite=TOKEN no link enviado pela academia. */
+export function inviteTokenFrom(href?: string): string {
+  if (!href) return '';
+  try {
+    const token = new URL(href).searchParams.get('convite') ?? '';
+    return /^[A-Za-z0-9_-]{32,}$/.test(token) ? token : '';
+  } catch {
+    return '';
+  }
+}
+
+function clearInviteFromAddress() {
+  const runtime = globalThis as typeof globalThis & { location?: { href?: string; pathname?: string }; history?: { replaceState?: (a: unknown, b: string, c: string) => void } };
+  try { runtime.history?.replaceState?.(null, '', runtime.location?.pathname ?? '/'); } catch { /* sem histórico no ambiente */ }
+}
+
 export function WebAuthEntry() {
+  const [inviteToken, setInviteToken] = useState(() => inviteTokenFrom((globalThis as typeof globalThis & { location?: { href?: string } }).location?.href));
   const [mode, setMode] = useState<Mode>(currentTrialEntryMode);
   const [createdEmail, setCreatedEmail] = useState('');
   const [notice, setNotice] = useState('');
+
+  if (inviteToken) {
+    return <StudentInviteScreen token={inviteToken} onDone={() => { clearInviteFromAddress(); setInviteToken(''); setMode('login'); }} />;
+  }
 
   if (mode === 'trial') {
     return (

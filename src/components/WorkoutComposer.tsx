@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { levelLabel } from '../utils/labels';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
@@ -69,7 +70,7 @@ export function WorkoutComposer({ students, onUpdated }: {
   }, []);
   function applyTemplate(template: WorkoutTemplate) {
     if (!template.ready || busy) return;
-    setGoal(template.goal); setLevel(template.level); setFrequency(String(template.weeklyFrequency));
+    setGoal(template.goal); setLevel(levelLabel(template.level, '')); setFrequency(String(template.weeklyFrequency));
     setNotes(template.notes); setError('');
     setSessions(template.sessions.map((session, index) => ({ key: index + 1, name: session.name, estimatedMinutes: '', exercises: session.exercises.map(exercise => ({ exerciseId: exercise.exerciseId, ...(exercise.equipmentId ? { equipmentId: exercise.equipmentId } : {}), sets: String(exercise.sets), reps: exercise.reps, restSeconds: String(exercise.restSeconds), suggestedLoad: '' })) })));
     setNotice('Modelo carregado para edição. Revise a avaliação, as restrições e a carga antes de salvar e aprovar.');

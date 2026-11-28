@@ -135,9 +135,11 @@ export function AccessCenterPanel({
 
   async function issue() {
     if (!studentId || busy) return;
-    const expiry = expiresAt.trim();
+    const typed = expiresAt.trim();
+    // Data simples (AAAA-MM-DD) vale até o fim daquele dia no horário local.
+    const expiry = /^\d{4}-\d{2}-\d{2}$/.test(typed) ? new Date(typed + 'T23:59:59').toISOString() : typed;
     if (expiry && Number.isNaN(new Date(expiry).getTime())) {
-      setError('Informe uma data de expiração ISO válida ou deixe o campo vazio.');
+      setError('Informe a validade no formato AAAA-MM-DD ou deixe o campo vazio.');
       return;
     }
     setBusy(true); setError(''); setNotice('');
@@ -315,9 +317,9 @@ export function AccessCenterPanel({
           onPress={() => setStudentId(student.id)} disabled={busy} />)}
       </View>
       {!students.length ? <Text style={styles.muted}>Nenhum aluno disponível nesta academia.</Text> : null}
-      <Text style={styles.label}>Expiração ISO (opcional)</Text>
+      <Text style={styles.label}>Validade da credencial (opcional, AAAA-MM-DD)</Text>
       <TextInput accessibilityLabel="Expiração da credencial" testID="access-expiry" value={expiresAt}
-        onChangeText={setExpiresAt} style={styles.input} placeholder="2026-12-31T23:59:59.000Z" placeholderTextColor="#8395ab" />
+        onChangeText={setExpiresAt} style={styles.input} placeholder="AAAA-MM-DD" placeholderTextColor="#8395ab" />
       <Action testID="access-credential-create" label={busy ? 'Emitindo…' : 'Emitir credencial QR'} disabled={!studentId || busy}
         onPress={() => { void issue(); }} />
       {oneTime?.qrToken ? <View style={styles.secret} testID="access-one-time-credential">
