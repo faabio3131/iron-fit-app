@@ -25,6 +25,10 @@ function Field({ label, value, onChangeText, numeric = false, testID }: {
       keyboardType={numeric ? 'decimal-pad' : 'default'} placeholderTextColor={tokens.textDim} />
   </View>;
 }
+function num(value: unknown): string {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—';
+}
 function formatDay(value: string) { const d = new Date(value); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR'); }
 function numeric(value: string): number | undefined {
   const clean = value.trim().replace(',', '.');
@@ -109,19 +113,19 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
       {studentId && !loading && !error ? <>
         {first ? <View style={styles.summary}>
           <Text style={styles.white}>Última avaliação · {formatDay(first.createdAt)}</Text>
-          <Text style={styles.metric}>{first.weight ?? '—'} kg</Text>
-          <Text style={styles.muted}>IMC: {first.bmi ?? '—'} · Gordura corporal: {first.bodyFatPercent ?? '—'}%</Text>
+          <Text style={styles.metric}>{num(first.weight)} kg</Text>
+          <Text style={styles.muted}>IMC: {num(first.bmi)} · Gordura corporal: {num(first.bodyFatPercent)}%</Text>
           {delta !== null ? <Text testID="assessment-weight-delta" style={styles.accent}>
-            Variação de peso desde a avaliação anterior: {delta > 0 ? '+' : ''}{delta.toFixed(1)} kg
+            Variação de peso desde a avaliação anterior: {delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg
           </Text> : <Text style={styles.muted}>Comparação de peso indisponível: são necessárias duas medidas.</Text>}
         </View> : <Text style={styles.muted}>Nenhuma avaliação registrada.</Text>}
         <BodyEvolutionCharts assessments={ordered} testID="assessment-evolution-charts" />
         {ordered.map((a) => <View key={a.id} style={styles.entry}>
-          <Text style={styles.white}>{formatDay(a.createdAt)} · {a.weight ?? '—'} kg · IMC {a.bmi ?? '—'} · {a.bodyFatPercent ?? '—'}% gordura</Text>
-          {a.height != null ? <Text style={styles.muted}>Altura: {a.height} cm</Text> : null}
+          <Text style={styles.white}>{formatDay(a.createdAt)} · {num(a.weight)} kg · IMC {num(a.bmi)} · {num(a.bodyFatPercent)}% gordura</Text>
+          {a.height != null ? <Text style={styles.muted}>Altura: {num(a.height)} cm</Text> : null}
           {a.measurements && typeof a.measurements === 'object' ? Object.entries(a.measurements)
             .filter(([key, value]) => measurementNames[key] && typeof value === 'number')
-            .map(([key, value]) => <Text key={key} style={styles.muted}>{measurementNames[key]}: {String(value)} cm</Text>) : null}
+            .map(([key, value]) => <Text key={key} style={styles.muted}>{measurementNames[key]}: {num(value)} cm</Text>) : null}
           {a.restrictions?.notes ? <Text style={styles.muted}>Restrições: {a.restrictions.notes}</Text> : null}
           {a.restrictions?.injuries?.length ? <Text style={styles.muted}>Lesões: {a.restrictions.injuries.join(', ')}</Text> : null}
           {a.notes ? <Text style={styles.muted}>Observações: {a.notes}</Text> : null}

@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { StudentAccessInviteCard, type AccessInvite } from './StudentAccessInviteCard';
+import { levelLabel } from '../utils/labels';
+import { formatCivilDate } from '../utils/civil-date';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { GlowCard } from './GlowCard';
@@ -43,8 +46,7 @@ const statusText: Record<string, string> = {
 function status(value?: string) { return statusText[value ?? ''] ?? value ?? 'Não informado'; }
 function day(value?: string) {
   if (!value) return '—';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString('pt-BR');
+  return formatCivilDate(value, '—');
 }
 function money(value: number) { return brlFromMinor(value); }
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
@@ -63,7 +65,8 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
   canEditConsents: boolean;
 }) {
   const [search, setSearch] = useState('');
-  const [studentId, setStudentId] = useState('');
+  const [studentId, setStudentIdState] = useState('');
+  const setStudentId = (id: string) => { setStudentIdState(id); setAccessInvite(null); setInviteMessage(''); };
   const [reloadId, setReloadId] = useState(0);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -76,6 +79,8 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [accessInvite, setAccessInvite] = useState<AccessInvite | null>(null);
+  const [inviteMessage, setInviteMessage] = useState('');
   const [pendingConsent, setPendingConsent] = useState<keyof Pick<StudentProfile, 'consentHealth' | 'consentComm' | 'consentBiometry'> | null>(null);
 
   useEffect(() => {
@@ -114,6 +119,17 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
   }
   function refresh() {
     setLoading(true); setError(''); setReloadId((v) => v + 1);
+  }
+  async function generateInvite() {
+    if (!studentId || saving) return;
+    setSaving(true); setInviteMessage(''); setAccessInvite(null);
+    try {
+      const result = await api(`/students/${encodeURIComponent(studentId)}/access-invite`, undefined, { method: 'POST' });
+      if (typeof result?.token !== 'string') throw new Error('O servidor não devolveu o link de acesso.');
+      setAccessInvite({ token: result.token, expiresAt: result.expiresAt ?? null });
+    } catch (reason) {
+      setInviteMessage(reason instanceof Error ? reason.message : 'Não foi possível gerar o link de acesso.');
+    } finally { setSaving(false); }
   }
   async function updateConsent(field: 'consentHealth' | 'consentComm' | 'consentBiometry') {
     if (!profile || !canEditConsents || saving || pendingConsent !== field) return;
@@ -161,8 +177,12 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
         <Text style={styles.muted}>CPF: {profile.cpf ?? 'Não informado'} · Nascimento: {profile.birthDate ? day(profile.birthDate) : 'Não informado'}</Text>
         <Text style={styles.muted}>{profile.email ?? 'Sem e-mail'} · {profile.phone ?? 'Sem telefone'}</Text>
         <Text style={styles.white}>Matrícula: {status(profile.status)} · Início: {day(profile.enrollmentDate)}</Text>
-        <Text style={styles.white}>Objetivo: {profile.goal ?? 'Não definido'} · Nível: {profile.level ?? 'Não definido'}</Text>
+        <Text style={styles.white}>Objetivo: {profile.goal ?? 'Não definido'} · Nível: {levelLabel(profile.level, 'Não definido')}</Text>
         <Action label="Atualizar dados" testID="student360-refresh" onPress={refresh} />
+        {canEditConsents ? <Action label={saving ? 'Gerando…' : 'Gerar link de primeiro acesso ao app'} testID="student360-access-invite" disabled={saving}
+          onPress={() => { void generateInvite(); }} /> : null}
+        {inviteMessage ? <Text testID="student360-access-invite-message" style={styles.muted}>{inviteMessage}</Text> : null}
+        {accessInvite ? <StudentAccessInviteCard invite={accessInvite} studentName={profile.name} phone={profile.phone} onClose={() => setAccessInvite(null)} /> : null}
       </Block>
       <Block title="Consentimentos e privacidade">
         {consents.map(({ key, label }) => <View key={key} style={styles.entry}>

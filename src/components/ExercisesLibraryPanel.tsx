@@ -50,10 +50,12 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
 
   const groups = useMemo(() => Array.from(new Set(exercises.map((x) => x.muscleGroup).filter((x): x is string => !!x))).sort(), [exercises]);
   const levels = useMemo(() => Array.from(new Set(exercises.map((x) => x.level).filter((x): x is string => !!x))).sort(), [exercises]);
-  const visible = (serverRows ?? exercises).filter((x) =>
+  const [pageSize, setPageSize] = useState(60);
+  const filtered = (serverRows ?? exercises).filter((x) =>
     (!group || x.muscleGroup === group) && (!level || x.level === level) &&
     [x.name, x.muscleGroup, x.movement].some((v) => (v ?? '').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))),
-  ).slice(0, 80);
+  );
+  const visible = filtered.slice(0, pageSize);
   const validVideo = !videoUrl.trim() || /^https:\/\//i.test(videoUrl.trim());
 
   async function searchLibrary() {
@@ -124,7 +126,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
         <Action label="Todos" onPress={() => setLevel('')} />
         {levels.map((l) => <Action key={l} label={l} onPress={() => setLevel(l)} />)}
       </ScrollView>
-      <Text style={styles.muted}>Exibindo {visible.length} exercício(s)</Text>
+      <Text style={styles.muted}>Exibindo {visible.length} de {filtered.length} exercício(s)</Text>
       <View style={styles.grid}>{visible.map((x) => {
         const notes = warning(x.contraindications);
         const hasVideo = typeof x.videoUrl === 'string' && /^https:\/\//i.test(x.videoUrl);
@@ -154,6 +156,8 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
         </View>;
       })}</View>
       {visible.length === 0 ? <Text style={styles.muted}>Nenhum exercício corresponde aos filtros.</Text> : null}
+      {filtered.length > visible.length ? <Action testID="exercise-show-more" label={`Mostrar mais ${Math.min(60, filtered.length - visible.length)} exercício(s)`}
+        onPress={() => setPageSize((current) => current + 60)} /> : null}
     </GlowCard>
     {canCreate ? <GlowCard style={styles.card}>
       <Text style={styles.heading}>Cadastrar exercício</Text>
