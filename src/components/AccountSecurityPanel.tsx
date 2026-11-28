@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   subTitle: { color: '#DDE3E4', fontWeight: '900', fontSize: 12, marginTop: 7, marginBottom: 3 },
   field: { marginTop: 7 },
   fieldLabel: { color: '#A1A6AE', fontSize: 13, lineHeight: 17, fontWeight: '800', marginBottom: 4 },
-  input: { color: '#EEF1F5', backgroundColor: '#08080A', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
   policy: { color: '#A1A6AE', fontSize: 13, lineHeight: 18, marginTop: 6 },
   help: { color: '#9299A1', fontSize: 13, lineHeight: 18, marginTop: 8 },
   button: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: '#19B95D', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9, marginTop: 9 },

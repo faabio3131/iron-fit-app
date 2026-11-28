@@ -50,10 +50,12 @@ export function ReceptionAccessTerminal({ students }: { students: Student[] }) {
   return <View style={styles.card} testID="reception-access-terminal">
     <Text style={styles.title}>Terminal da recepção</Text>
     <Text style={styles.help}>Consulte o aluno ou leia seu QR com o leitor USB em modo teclado. Uma decisão registrada não confirma giro de catraca.</Text>
+    <View style={styles.qrRow}>
     <TextInput ref={scanner} testID="terminal-qr" accessibilityLabel="Leitor QR da recepção" secureTextEntry autoFocus={Platform.OS === 'web'} blurOnSubmit={false} maxLength={512} autoCapitalize="none" autoCorrect={false}
       placeholder="Leia o QR e pressione Enter" placeholderTextColor="#94a3b8" value={qr} editable={!busy && !retryNeeded} onChangeText={setQr}
-      onSubmitEditing={event => { const value = event.nativeEvent.text.trim(); if (value) void check({ qrToken: value }); }} style={styles.input} />
-    <TouchableOpacity accessibilityRole="button" disabled={busy || retryNeeded || !qr.trim()} onPress={() => void check({ qrToken: qr.trim() })} style={styles.button}><Text style={styles.buttonText}>Consultar QR</Text></TouchableOpacity>
+      onSubmitEditing={event => { const value = event.nativeEvent.text.trim(); if (value) void check({ qrToken: value }); }} style={[styles.input, styles.qrInput]} />
+    <TouchableOpacity accessibilityRole="button" disabled={busy || retryNeeded || !qr.trim()} onPress={() => void check({ qrToken: qr.trim() })} style={[styles.button, styles.qrButton]}><Text style={styles.buttonText}>Consultar QR</Text></TouchableOpacity>
+    </View>
     <TextInput testID="terminal-search" accessibilityLabel="Nome, CPF ou matrícula para entrada" placeholder="Nome, CPF ou matrícula" placeholderTextColor="#94a3b8"
       value={query} editable={!busy && !retryNeeded} onChangeText={setQuery} style={styles.input} />
     {matches.map(student => <View style={styles.row} key={student.id}>
@@ -77,8 +79,11 @@ export function ReceptionAccessTerminal({ students }: { students: Student[] }) {
 }
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, padding: 20, borderRadius: 18, gap: 12, marginBottom: 20, borderWidth: 1, borderColor: colors.border },
-  title: { color: '#F1F5F9', fontSize: 22, fontWeight: '800' }, help: { color: '#94A3B8', fontSize: 14 },
-  input: { borderWidth: 1, borderColor: '#365371', borderRadius: 10, padding: 12, color: '#F1F5F9', backgroundColor: '#07111f' },
+  title: { color: '#F1F5F9', fontSize: 18, fontWeight: '800' }, help: { color: '#94A3B8', fontSize: 14 },
+  input: { minHeight: 44, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 10, padding: 12, color: '#F1F5F9', backgroundColor: '#121826' },
+  qrRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
+  qrInput: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
+  qrButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }, name: { color: '#F1F5F9', fontSize: 17 },
   photo: { width: 72, height: 72, borderRadius: 12 }, button: { backgroundColor: colors.accent, borderRadius: 10, padding: 12 },
   buttonText: { color: colors.onAccent, fontWeight: '700' }, result: { padding: 20, borderRadius: 14, borderWidth: 2, gap: 10 },

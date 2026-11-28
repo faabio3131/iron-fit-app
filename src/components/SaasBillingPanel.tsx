@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
   heading: { flexGrow: 1, flexBasis: 190, gap: 4 },
-  title: { color: colors.accent, fontSize: 17, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 17, fontWeight: '800' },
   muted: { color: '#c3cfdd', fontSize: 14, lineHeight: 21 },
   warning: { color: '#f3c18b', fontSize: 12, lineHeight: 18 },
   error: { color: '#fca5a5', fontSize: 12 },

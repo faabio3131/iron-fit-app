@@ -241,7 +241,7 @@ export function WorkoutComposer({ students, onUpdated }: {
 }
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 10, marginBottom: 12 },
-  heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  heading: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   label: { color: '#e2e8f0', fontSize: 13, fontWeight: '700' },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

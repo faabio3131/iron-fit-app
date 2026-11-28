@@ -154,20 +154,26 @@ export function ScheduleCalendarPanel({ slots, canCheckIn, onDateSelected, refre
     const rows = dayBookings(day);
     return <View style={styles.dayContent}>
       {rows.map((booking) => <View key={booking.id} testID={'agenda-booking-' + booking.id} style={styles.booking}>
-        <View style={styles.bookingTitle}>
-          <Text style={styles.time}>{booking.slot?.startTime ?? 'Horário não informado'}</Text>
-          <Text style={styles.student}>{booking.student?.user?.name ?? 'Aluno'}</Text>
+        <View style={styles.bookingMain}>
+          <View style={styles.bookingTitle}>
+            <Text style={styles.time}>{booking.slot?.startTime ?? 'Horário não informado'}</Text>
+            <Text style={styles.student}>{booking.student?.user?.name ?? 'Aluno'}</Text>
+          </View>
+          <View style={styles.bookingTitle}>
+            {booking.slot?.startTime && booking.slot?.endTime ? <Text style={styles.muted}>{booking.slot.startTime + '–' + booking.slot.endTime}</Text> : null}
+            <Text style={[styles.badge, booking.status === 'CHECKED_IN' ? styles.badgeOk : booking.status === 'SCHEDULED' ? styles.badgeInfo
+              : booking.status === 'NO_SHOW' ? styles.badgeWarn : styles.badgeNeutral]}>{statusLabels[booking.status] ?? 'Status não informado'}</Text>
+          </View>
         </View>
-        <Text style={styles.muted}>{booking.slot?.startTime && booking.slot?.endTime ? booking.slot.startTime + '–' + booking.slot.endTime + ' · ' : ''}{statusLabels[booking.status] ?? 'Status não informado'}</Text>
         {canCheckIn && booking.status === 'SCHEDULED' ?
-          confirmId === booking.id ? <View style={styles.actions}>
+          confirmId === booking.id ? <View style={styles.bookingActions}>
             <Text style={styles.muted}>Confirmar presença deste aluno?</Text>
             <Action testID={'agenda-confirm-checkin-' + booking.id} label={busyId ? 'Registrando…' : 'Confirmar check-in'}
               disabled={!!busyId} onPress={() => { void checkIn(booking.id); }} />
             <Action label="Voltar" disabled={!!busyId} onPress={() => setConfirmId('')} />
           </View> :
-          <Action testID={'agenda-checkin-' + booking.id} label="Registrar presença" disabled={!!busyId}
-            onPress={() => setConfirmId(booking.id)} /> : null}
+          <View style={styles.bookingActions}><Action testID={'agenda-checkin-' + booking.id} label="Registrar presença" disabled={!!busyId}
+            onPress={() => setConfirmId(booking.id)} /></View> : null}
       </View>)}
       {rows.length === 0 ? <Text style={styles.muted}>Nenhum agendamento com este filtro.</Text> : null}
       <Text style={styles.smallTitle}>Horários disponíveis no cadastro</Text>
@@ -222,7 +228,7 @@ export function ScheduleCalendarPanel({ slots, canCheckIn, onDateSelected, refre
 const styles = StyleSheet.create({
   heatmap: { gap: 8, marginBottom: 12 },
   card: { padding: 16, gap: 12, marginBottom: 12 },
-  heading: { fontSize: 18, fontWeight: '800', color: '#2BF47A' },
+  heading: { fontSize: 18, fontWeight: '800', color: '#F1F5F9' },
   muted: { color: '#a8b8ce', fontSize: 12, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   action: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, alignSelf: 'flex-start' },
@@ -243,7 +249,14 @@ const styles = StyleSheet.create({
   dayContent: { gap: 8, paddingTop: 8 },
   dayTitle: { fontSize: 14, fontWeight: '800', color: '#d9e7f7' },
   weekDay: { borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', paddingTop: 12, gap: 5 },
-  booking: { borderLeftWidth: 3, borderLeftColor: '#2BF47A', backgroundColor: '#111927', borderRadius: 8, padding: 11, gap: 6 },
+  booking: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', backgroundColor: '#121826', borderRadius: 10, padding: 11, gap: 10 },
+  bookingMain: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: 6 },
+  bookingActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, borderWidth: 1, overflow: 'hidden' },
+  badgeOk: { color: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)', borderColor: 'rgba(43, 244, 122, 0.3)' },
+  badgeInfo: { color: '#38BDF8', backgroundColor: 'rgba(56, 189, 248, 0.12)', borderColor: 'rgba(56, 189, 248, 0.3)' },
+  badgeWarn: { color: '#FBBF24', backgroundColor: 'rgba(251, 191, 36, 0.12)', borderColor: 'rgba(251, 191, 36, 0.3)' },
+  badgeNeutral: { color: '#94A3B8', backgroundColor: 'rgba(148, 163, 184, 0.1)', borderColor: 'rgba(148, 163, 184, 0.24)' },
   bookingTitle: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   time: { color: '#2BF47A', fontWeight: '800', fontSize: 13 },
   student: { color: '#f8fafc', fontWeight: '700', fontSize: 13 },

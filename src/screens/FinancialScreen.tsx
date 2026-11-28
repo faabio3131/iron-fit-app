@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   heading: { color: '#f1f5f9', fontSize: 24, fontWeight: '800' },
   sub: { color: '#94a3b8', fontSize: 13, marginTop: 3 },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionTitle: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  sectionTitle: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   refreshButton: { backgroundColor: '#172a23', borderColor: '#285640', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 },
   refreshText: { color: '#c7f5d6', fontWeight: '800', fontSize: 12 },
   loading: { marginVertical: 28, alignItems: 'center', gap: 10 },

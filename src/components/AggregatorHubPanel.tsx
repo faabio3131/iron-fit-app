@@ -169,7 +169,7 @@ export function AggregatorHubPanel({ canManage }: { canManage: boolean }) {
 
 const styles = StyleSheet.create({
   card: { padding: 16, marginBottom: 12, gap: 10 },
-  heading: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  heading: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   label: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 19 },
   warning: { color: '#fde68a', fontSize: 12 }, error: { color: '#fca5a5', fontSize: 12 },

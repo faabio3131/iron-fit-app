@@ -34,11 +34,11 @@ function categoryLabel(category?: string | null): string | undefined {
   if (!category) return undefined;
   return categoryLabels[category] ?? category;
 }
-function Action({ label, testID, onPress, disabled = false }: {
-  label: string; testID?: string; onPress: () => void; disabled?: boolean;
+function Action({ label, testID, onPress, disabled = false, danger = false }: {
+  label: string; testID?: string; onPress: () => void; disabled?: boolean; danger?: boolean;
 }) {
   return <TouchableOpacity accessibilityRole="button" testID={testID} disabled={disabled} onPress={onPress}
-    style={[styles.action, disabled && styles.disabled]}><Text style={styles.actionText}>{label}</Text></TouchableOpacity>;
+    style={[styles.action, danger && styles.actionDanger, disabled && styles.disabled]}><Text style={[styles.actionText, danger && styles.actionDangerText]}>{label}</Text></TouchableOpacity>;
 }
 function Block({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return <GlowCard style={styles.block}><Text style={styles.title}>{title}</Text>
@@ -171,19 +171,19 @@ export function EquipmentIntelligencePanel({ inventory, catalog, canManage, canM
     <Block title="Inventário da academia" subtitle="Equipamentos ativos registrados no tenant autenticado.">
       <Text style={styles.metric}>{inventory.length} equipamento(s)</Text>
       {inventory.length ? <InventoryOverview inventory={inventory} /> : null}
-      {inventory.length ? inventory.map((i) => <View key={i.id} style={styles.entry}>
+      {inventory.length ? <View style={styles.inventoryGrid}>{inventory.map((i) => <View key={i.id} style={styles.inventoryCard}>
         <Text style={styles.white}>{i.catalogItem?.name ?? i.name ?? 'Equipamento'}</Text>
         <Text style={styles.muted}>{categoryLabel(i.catalogItem?.category) ?? 'Categoria não informada'}</Text>
         <EquipmentOperationControl id={i.id} status={i.operationalStatus} canManage={canManageOperations} onUpdated={onUpdated} />
         {canManage && i.catalogItemId ? pendingDeselect === i.catalogItemId ?
           <View style={styles.actions}><Text style={styles.muted}>Confirma retirar este equipamento do inventário?</Text>
-            <Action testID={`equipment-remove-confirm-${i.catalogItemId}`} label="Confirmar retirada" disabled={busy}
+            <Action testID={`equipment-remove-confirm-${i.catalogItemId}`} label="Confirmar retirada" disabled={busy} danger
               onPress={() => { void perform(() => api(`/equipments/catalog/${i.catalogItemId}/selection`, undefined, { method: 'DELETE' }), 'Equipamento retirado.', () => setPendingDeselect('')); }} />
             <Action label="Cancelar" onPress={() => setPendingDeselect('')} />
           </View> :
           <Action testID={`equipment-remove-${i.catalogItemId}`} label="Retirar do inventário" disabled={busy}
-            onPress={() => setPendingDeselect(i.catalogItemId ?? '')} /> : null}
-      </View>) : <Text style={styles.muted}>Nenhum equipamento selecionado.</Text>}
+            onPress={() => setPendingDeselect(i.catalogItemId ?? '')} danger /> : null}
+      </View>)}</View> : <Text style={styles.muted}>Nenhum equipamento selecionado.</Text>}
     </Block>
 
     {catalogEnabled ? <Block title="Catálogo mestre de equipamentos" subtitle="Pesquisa e seleção no domínio canônico, sem cadastro manual paralelo.">
@@ -269,16 +269,20 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 9, height: 9, borderRadius: 999 },
   block: { padding: 16, marginBottom: 12 }, body: { marginTop: 10, gap: 10 },
-  title: { color: '#2BF47A', fontSize: 17, fontWeight: '800' },
+  title: { color: '#F1F5F9', fontSize: 17, fontWeight: '800' },
   metric: { color: '#f8fafc', fontSize: 24, fontWeight: '800' },
   white: { color: '#e2e8f0', fontWeight: '600', fontSize: 13 },
   muted: { color: '#94a3b8', fontSize: 12, lineHeight: 18 },
   accent: { color: '#2BF47A', fontSize: 12, marginBottom: 8 },
   error: { color: '#fca5a5', fontSize: 12, marginBottom: 8 },
   input: { borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', backgroundColor: '#121826', color: '#f8fafc', padding: 10 },
+  inventoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  inventoryCard: { flexGrow: 1, flexShrink: 1, flexBasis: 340, minWidth: 0, backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', borderRadius: 12, padding: 14, gap: 4 },
+  actionDanger: { borderColor: 'rgba(248, 113, 113, 0.4)', backgroundColor: 'rgba(248, 113, 113, 0.08)' },
+  actionDangerText: { color: '#F87171' },
   entry: { borderBottomWidth: 1, borderBottomColor: 'rgba(148, 163, 184, 0.14)', paddingVertical: 10, gap: 4 },
   actions: { gap: 8, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  action: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, padding: 10, alignSelf: 'flex-start' },
+  action: { minHeight: 44, justifyContent: 'center', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, padding: 10, alignSelf: 'flex-start' },
   actionText: { color: '#2BF47A', fontWeight: '700', fontSize: 12 },
   disabled: { opacity: 0.45 }, selected: { backgroundColor: 'rgba(43, 244, 122, 0.12)', borderRadius: 8, paddingHorizontal: 8 },
 });

@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
   summaryCard: { flexGrow: 1, flexBasis: 180, minWidth: 160, backgroundColor: '#0F0F12', borderWidth: 1, borderColor: '#24262B', borderRadius: 11, padding: 9 },
   summaryText: { color: '#EEF1F5', fontSize: 12, fontWeight: '900', marginTop: 4 },
   rejectBox: { width: '100%', backgroundColor: '#160d12', borderWidth: 1, borderColor: '#5a3340', borderRadius: 9, padding: 9 },
-  input: { color: '#EEF1F5', backgroundColor: '#08080A', borderWidth: 1, borderColor: '#292C31', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7, marginVertical: 6, fontSize: 13 },
+  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#292C31', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7, marginVertical: 6, fontSize: 13 },
   empty: { color: '#828A91', fontSize: 12, paddingVertical: 9 },
   error: { color: '#fca5a5', backgroundColor: '#301215', borderWidth: 1, borderColor: '#7f2d3a', padding: 9, borderRadius: 9, marginBottom: 8 },
   notice: { color: '#7DFFB1', backgroundColor: '#121719', borderWidth: 1, borderColor: '#1E4F34', padding: 9, borderRadius: 9, marginBottom: 8 },
