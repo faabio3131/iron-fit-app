@@ -17,11 +17,17 @@ const measurementNames: Record<string, string> = {
   leftArm: 'Braço esquerdo', rightThigh: 'Coxa direita', leftThigh: 'Coxa esquerda',
   rightCalf: 'Panturrilha direita', leftCalf: 'Panturrilha esquerda',
 };
+const EXTRA_MEASUREMENTS = [
+  { key: 'chest', label: 'Tórax (cm)' }, { key: 'hip', label: 'Quadril (cm)' },
+  { key: 'rightArm', label: 'Braço direito (cm)' }, { key: 'leftArm', label: 'Braço esquerdo (cm)' },
+  { key: 'rightThigh', label: 'Coxa direita (cm)' }, { key: 'leftThigh', label: 'Coxa esquerda (cm)' },
+  { key: 'rightCalf', label: 'Panturrilha direita (cm)' }, { key: 'leftCalf', label: 'Panturrilha esquerda (cm)' },
+];
 function Field({ label, value, onChangeText, numeric = false, testID }: {
   label: string; value: string; onChangeText: (text: string) => void; numeric?: boolean; testID?: string;
 }) {
   return <View style={styles.field}><Text style={styles.muted}>{label}</Text>
-    <TextInput testID={testID} value={value} onChangeText={onChangeText} style={styles.input}
+    <TextInput testID={testID} accessibilityLabel={label} value={value} onChangeText={onChangeText} style={styles.input}
       keyboardType={numeric ? 'decimal-pad' : 'default'} placeholderTextColor={tokens.textDim} />
   </View>;
 }
@@ -46,6 +52,7 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
   const [height, setHeight] = useState('');
   const [fat, setFat] = useState('');
   const [waist, setWaist] = useState('');
+  const [extra, setExtra] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState('');
   const [restrictionNote, setRestrictionNote] = useState('');
 
@@ -66,10 +73,12 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
   function refresh() { setError(''); setLoading(true); setVersion((x) => x + 1); }
 
   const values = { weight: numeric(weight), height: numeric(height), bodyFatPercent: numeric(fat), waist: numeric(waist) };
-  const invalid = [values.weight, values.height, values.waist].some((n) => n !== undefined && n <= 0) ||
+  const extraValues = Object.fromEntries(EXTRA_MEASUREMENTS.map(({ key }) => [key, numeric(extra[key] ?? '')]));
+  const measurements = Object.fromEntries(Object.entries({ waist: values.waist, ...extraValues }).filter(([, v]) => v !== undefined));
+  const invalid = [values.weight, values.height, ...Object.values(measurements)].some((n) => n !== undefined && n <= 0) ||
     (values.bodyFatPercent !== undefined && (values.bodyFatPercent < 0 || values.bodyFatPercent > 100)) ||
-    [weight, height, fat, waist].some((input) => input.trim() !== '' && numeric(input) === undefined);
-  const filled = !!(weight.trim() || height.trim() || fat.trim() || waist.trim() || notes.trim() || restrictionNote.trim());
+    [weight, height, fat, waist, ...Object.values(extra)].some((input) => input.trim() !== '' && numeric(input) === undefined);
+  const filled = !!(weight.trim() || height.trim() || fat.trim() || waist.trim() || Object.values(extra).some((v) => v.trim()) || notes.trim() || restrictionNote.trim());
   const ordered = useMemo(() => [...history].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [history]);
   const first = ordered[0], previous = ordered[1];
   const delta = first?.weight != null && previous?.weight != null ? Number(first.weight) - Number(previous.weight) : null;
@@ -83,12 +92,12 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
           ...(values.weight !== undefined ? { weight: values.weight } : {}),
           ...(values.height !== undefined ? { height: values.height } : {}),
           ...(values.bodyFatPercent !== undefined ? { bodyFatPercent: values.bodyFatPercent } : {}),
-          ...(values.waist !== undefined ? { measurements: { waist: values.waist } } : {}),
+          ...(Object.keys(measurements).length ? { measurements } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
           ...(restrictionNote.trim() ? { restrictions: { notes: restrictionNote.trim() } } : {}),
         }),
       });
-      setWeight(''); setHeight(''); setFat(''); setWaist(''); setNotes(''); setRestrictionNote('');
+      setWeight(''); setHeight(''); setFat(''); setWaist(''); setExtra({}); setNotes(''); setRestrictionNote('');
       refresh();
     } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : 'Não foi possível salvar a avaliação.'); }
     finally { setSaving(false); }
@@ -141,10 +150,12 @@ export function AssessmentEvolutionPanel({ students, canCreate }: { students: St
         <Field label="Altura (cm)" numeric value={height} onChangeText={setHeight} />
         <Field label="Gordura corporal (%)" numeric value={fat} onChangeText={setFat} />
         <Field label="Cintura (cm)" numeric value={waist} onChangeText={setWaist} />
+        {EXTRA_MEASUREMENTS.map(({ key, label }) => <Field key={key} label={label} numeric value={extra[key] ?? ''}
+          onChangeText={(text) => setExtra((current) => ({ ...current, [key]: text }))} />)}
         <Field label="Observações" value={notes} onChangeText={setNotes} />
         <Field label="Restrições / cuidados" value={restrictionNote} onChangeText={setRestrictionNote} />
       </View>
-      {invalid ? <Text testID="assessment-validation" style={styles.error}>Verifique as medidas: peso, altura e cintura devem ser positivos; gordura corporal entre 0 e 100%.</Text> : null}
+      {invalid ? <Text testID="assessment-validation" style={styles.error}>Verifique as medidas: peso, altura e circunferências devem ser positivos; gordura corporal entre 0 e 100%.</Text> : null}
       <TouchableOpacity accessibilityRole="button" testID="assessment-create" style={[styles.button, (saving || invalid || !filled) && styles.disabled]}
         disabled={saving || invalid || !filled} onPress={() => { void create(); }}>
         <Text style={styles.buttonText}>{saving ? 'Salvando…' : 'Registrar avaliação'}</Text>

@@ -171,6 +171,38 @@ function Data({ value, empty = 'Nenhum registro encontrado.' }: { value: any; em
     </View>
   );
 }
+const MODULE_SUBTITLES: Partial<Record<ModuleKey, string>> = {
+  overview: 'Resumo da operação da academia',
+  alerts: 'Avisos operacionais e canais de notificação',
+  onboarding: 'Etapas para deixar a academia pronta',
+  reception: 'Matrícula e recebimento no balcão',
+  students: 'Cadastro e visão completa de cada aluno',
+  team: 'Membros da equipe e permissões',
+  equipment: 'Inventário e catálogo de aparelhos',
+  exercises: 'Biblioteca de exercícios e vídeos',
+  assessments: 'Avaliações físicas e evolução',
+  workouts: 'Criação e revisão de treinos',
+  intelligence: 'Sugestões de treino com IA, sempre revisadas',
+  schedule: 'Horários, reservas e presenças',
+  access: 'Credenciais, entradas e dispositivos',
+  communication: 'Mensagens e modelos para os alunos',
+  financial: 'Contas, mensalidades e recebimentos da academia',
+  fiscal: 'Notas fiscais de serviço (NFS-e)',
+  saasBilling: 'Sua assinatura do IRON',
+  security: 'Senha, MFA e sessões da sua conta',
+  privacy: 'Dados pessoais e documentos legais',
+  entitlements: 'Recursos do plano e preferências',
+  integrations: 'Conexões com serviços externos',
+  creator: 'Conteúdos da rede de criadores',
+};
+const ACCOUNT_TYPES = [
+  { id: 'CASH', name: 'Caixa (dinheiro)' },
+  { id: 'BANK', name: 'Conta bancária' },
+  { id: 'DIGITAL', name: 'Carteira digital / maquininha' },
+];
+function accountTypeLabel(type?: string | null) {
+  return ACCOUNT_TYPES.find((option) => option.id === type)?.name ?? (type ? type : 'Tipo não informado');
+}
 function Chips({ rows, selected, onSelect }: { rows: any[]; selected: string; onSelect: (id: string) => void }) {
   return <View style={styles.chips}>{rows.map((row) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: selected === row.id }} key={row.id} style={[styles.chip, selected === row.id && styles.chipActive]} onPress={() => onSelect(row.id)}><Text style={[styles.chipText, selected === row.id && styles.chipTextActive]}>{row.name ?? row.user?.name ?? row.id}</Text></TouchableOpacity>)}</View>;
 }
@@ -208,6 +240,8 @@ function TenantCommercialWebApp() {
   // mantém a tela montada: o estado local (aviso de sucesso, QR exibido uma
   // única vez) não pode sumir só porque a lista foi atualizada.
   const [loadedModule, setLoadedModule] = useState<ModuleKey | null>(null);
+  // "Atualizar" no topo recarrega também os painéis que buscam os próprios dados.
+  const [panelRevision, setPanelRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [shellReady, setShellReady] = useState(false);
@@ -271,7 +305,8 @@ function TenantCommercialWebApp() {
         if (typeof gym?.name === 'string' && typeof gym?.timezone === 'string') {
           setAcademy({ name: gym.name, timezone: gym.timezone });
         }
-        setActive('onboarding');
+        // Não tira o usuário de um módulo que ele já abriu enquanto o painel carregava.
+        setActive((current) => (current === 'overview' ? 'onboarding' : current));
       }
     }
     setAdminStepUpActive(stepUpState?.active === true);
@@ -637,8 +672,8 @@ function TenantCommercialWebApp() {
         <View style={styles.form}>
           <Field testID="finance-account-name" label="Nome da conta" value={account.name}
             onChangeText={(name) => setAccount((current) => ({ ...current, name }))} />
-          <Field label="Tipo de conta" value={account.type}
-            onChangeText={(type) => setAccount((current) => ({ ...current, type }))} />
+          <View><Text style={styles.label}>Tipo de conta</Text>
+            <Chips rows={ACCOUNT_TYPES} selected={account.type} onSelect={(type) => setAccount((current) => ({ ...current, type }))} /></View>
           <Field testID="finance-account-balance" label="Saldo inicial (R$)" value={account.initialBalance}
             onChangeText={(initialBalance) => setAccount((current) => ({ ...current, initialBalance }))} />
         </View>
@@ -653,7 +688,7 @@ function TenantCommercialWebApp() {
           }} />
         {accounts.length ? accounts.map((item: any) => <View key={item.id} style={styles.row}>
           <Text style={styles.rowTitle}>{item.name ?? 'Conta financeira'}</Text>
-          <Text style={styles.muted}>Saldo inicial: {brlFromMinor(item.initialBalance)} · {item.active === false ? 'Inativa' : 'Ativa'}</Text>
+          <Text style={styles.muted}>{accountTypeLabel(item.type)} · Saldo inicial: {brlFromMinor(item.initialBalance)} · {item.active === false ? 'Inativa' : 'Ativa'}</Text>
         </View>) : <Text style={styles.muted}>Nenhuma conta cadastrada.</Text>}
         <Text style={styles.label}>Conta para registrar recebimentos</Text>
         <Chips rows={accounts.filter((item: any) => item.active !== false)} selected={selectedAccount} onSelect={setSelectedAccount} />
@@ -773,7 +808,7 @@ function TenantCommercialWebApp() {
   const topBar = <View style={[styles.top, narrow && styles.topNarrow]}><IronBrand compact mobile={narrow} /><View style={[styles.actions, narrow && styles.actionsNarrow]}>{can('OWNER', 'MANAGER') ? <ManagerAlertBell onOpen={() => setActive('alerts')} /> : null}<Text numberOfLines={1} style={[styles.muted, narrow && styles.userNameNarrow]}>{profile?.name ?? profile?.email ?? 'Usuário'}</Text><Button testID="commercial-logout" secondary label="Sair" onPress={() => { void logout(); }} /></View></View>;
   if (!shellReady) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={styles.contentInner}>{error ? <Text style={styles.error}>{error}</Text> : <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Validando assinatura, período gratuito e funcionalidades disponíveis…</Text></View>}</View></View>;
   if (blocked) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.warning} testID="subscription-blocked"><Text style={styles.warningTitle}>Acesso comercial limitado</Text><Text style={styles.muted}>Seu acesso operacional está limitado. O período gratuito terminou ou a assinatura está inativa ou suspensa. As operações permanecem bloqueadas até a regularização. Assinatura IRON e Segurança continuam disponíveis para recuperação.</Text></View><Section title="Estado comercial"><Text style={styles.muted}>Avaliação: {trial?.status === 'EXPIRED' ? 'Expirada' : trial?.status === 'INACTIVE' ? 'Inativa' : trial?.status === 'TRIALING' ? 'Em andamento' : 'Situação não confirmada'}</Text><Text style={styles.muted}>Assinatura: {subscription?.status === 'SUSPENDED' ? 'Suspensa' : subscription?.status === 'CANCELED' ? 'Cancelada' : subscription?.status === 'ACTIVE' ? 'Ativa' : 'Situação não confirmada'}</Text></Section>{active === 'security' ? <AccountSecurityPanel /> : active === 'privacy' ? <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} /> : active === 'saasBilling' && can('SUPER_ADMIN', 'OWNER') ? (adminStepUpActive ? <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} /> : adminGateView()) : <Section title="Recuperação de acesso" subtitle="Selecione Segurança, Privacidade ou Assinatura IRON nas áreas permitidas ao seu perfil."><Text style={styles.muted}>A operação da academia permanece bloqueada até o backend confirmar a situação comercial.</Text></Section>}</ScrollView></View></View>;
-  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>Gestão operacional da academia</Text></View><Button secondary label="Atualizar" onPress={() => { void loadModule(active); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loading && loadedModule !== active ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : content()}</ScrollView></View></View>;
+  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>{MODULE_SUBTITLES[active] ?? 'Gestão operacional da academia'}</Text></View><Button secondary label="Atualizar" onPress={() => { setPanelRevision((value) => value + 1); void loadShell().catch((reason) => setError(message(reason))); void loadModule(active); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loading && loadedModule !== active ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : <View key={active + ':' + panelRevision}>{content()}</View>}</ScrollView></View></View>;
 }
 
 const styles = StyleSheet.create({

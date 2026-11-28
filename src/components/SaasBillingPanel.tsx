@@ -351,11 +351,18 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   const legacy = billing?.projection === 'LEGACY_READ_ONLY';
   const currentSubscription = canonical?.subscription;
   const currentStatus = currentSubscription?.status.toUpperCase();
-  const existingContract = !!currentSubscription && currentStatus !== 'PENDING' &&
-    currentStatus !== 'CANCELED' && currentStatus !== 'CANCELLED';
-  const pendingContract = currentStatus === 'PENDING';
+  // Período de teste e assinaturas encerradas não impedem contratar um plano pago.
+  const existingContract = !!currentSubscription && !['PENDING', 'CANCELED', 'CANCELLED', 'TRIAL', 'TRIALING', 'EXPIRED'].includes(currentStatus ?? '');
+  const pendingMatchesOffer = (offer: CommercialOffer) =>
+    currentSubscription?.planCode === offer.planCode && currentSubscription?.interval === offer.interval;
+  // Uma contratação pendente só é "retomável" se ainda existir a oferta dela.
+  // Sem oferta correspondente, todas ficariam bloqueadas para sempre: libera a escolha
+  // (o FM Command continua decidindo a fatura e impedindo cobrança duplicada).
+  const pendingResumable = currentStatus === 'PENDING' && offers.some(pendingMatchesOffer);
+  const pendingContract = pendingResumable;
+  const stalePending = currentStatus === 'PENDING' && !pendingResumable && offers.length > 0;
   const canOpenOffer = (offer: CommercialOffer) => !existingContract &&
-    (!pendingContract || (currentSubscription?.planCode === offer.planCode && currentSubscription?.interval === offer.interval));
+    (!pendingContract || pendingMatchesOffer(offer));
 
   // Commercial rule: only upgrades are offered. The current price comes from the
   // same-cycle official offer; without it no change is offered (fail closed).
@@ -402,6 +409,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
       <Text style={styles.muted}>Veja os valores oficiais de contratação. A compra é vinculada à sua academia e finalizada na Cakto.</Text>
       {existingContract ? <Text testID="iron-existing-contract" style={styles.muted}>Você já possui uma assinatura registrada. Uma nova contratação não substitui o contrato atual. Para subir de plano, a mudança abre nos {UPGRADE_WINDOW_DAYS} dias antes da renovação; descer de plano não está disponível.</Text> : null}
       {pendingContract ? <Text style={styles.muted}>Há uma contratação pendente. Retome a oferta correspondente à fatura já gerada.</Text> : null}
+      {stalePending ? <Text testID="iron-stale-pending" style={styles.muted}>A contratação iniciada antes não corresponde a um plano vigente. Escolha um plano abaixo para contratar.</Text> : null}
       {offersError ? <Text testID="iron-cakto-offers-unavailable" style={styles.warning}>{offersError}</Text> : null}
       {offers.map((offer) => <View key={offer.planCode + ':' + offer.interval} style={styles.offerRow}>
         <View style={styles.offerHeading}>

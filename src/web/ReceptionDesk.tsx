@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { formatCivilDate } from '../utils/civil-date';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { brlFromMinor, positiveBrlToMinor } from '../utils/academy-money';
@@ -100,7 +101,8 @@ export function ReceptionDesk({ students }: { students: any[] }) {
       <Input id="desk-due" label="Vencimento inicial (AAAA-MM-DD)" value={dueDate} onChange={setDueDate} />
       <View style={styles.options}>{Object.entries(methods).map(([key, label]) => <Action key={key} label={`${method === key ? '✓ ' : ''}${label}`} onPress={() => { setMethod(key); setConfirmed(false); }} disabled={busy} />)}</View>
       <Action id="desk-confirm" label={confirmed ? '✓ Recebimento presencial conferido' : 'Confirmo que o pagamento presencial foi recebido'} onPress={() => setConfirmed(value => !value)} disabled={busy} />
-      {studentId && charges ? <View><Text style={styles.subtitle}>Mensalidades pendentes do aluno</Text>{charges.length ? charges.map(charge => <View key={charge.id}><Text style={styles.text}>{brlFromMinor(charge.amount)} · vencimento {charge.dueDate ? String(charge.dueDate).slice(0, 10) : 'não informado'}</Text>{charge.gatewayRequestId ? <Text style={styles.muted}>Pagamento vinculado ao gateway: aguarde a confirmação do provedor.</Text> : <Action id={`desk-receive-${charge.id}`} label="Registrar recebimento desta mensalidade" onPress={() => void receive(charge.id)} disabled={busy || !confirmed} />}</View>) : <Text style={styles.muted}>Nenhuma mensalidade pendente.</Text>}</View> : null}
+      {studentId && charges ? <View><Text style={styles.subtitle}>Mensalidades pendentes do aluno</Text>{charges.length ? charges.map(charge => <View key={charge.id}><Text style={styles.text}>{brlFromMinor(charge.amount)} · vencimento {charge.dueDate ? formatCivilDate(String(charge.dueDate)) : 'não informado'}</Text>{charge.gatewayRequestId ? <Text style={styles.muted}>Pagamento vinculado ao gateway: aguarde a confirmação do provedor.</Text> : <Action id={`desk-receive-${charge.id}`} label="Registrar recebimento desta mensalidade" onPress={() => void receive(charge.id)} disabled={busy || !confirmed} />}</View>) : <Text style={styles.muted}>Nenhuma mensalidade pendente.</Text>}</View> : null}
+      {!busy && (!studentId || !planId || !confirmed) ? <Text testID="desk-enroll-missing" style={styles.muted}>Para matricular falta: {[!studentId && 'escolher o aluno', !planId && 'escolher o plano', !confirmed && 'confirmar o recebimento presencial (por último, depois de escolher plano e forma de pagamento)'].filter(Boolean).join(' · ')}.</Text> : null}
       <Action id="desk-enroll" label={busy ? 'Registrando…' : 'Matricular e registrar recebimento'} onPress={() => void submit()} disabled={busy || !studentId || !planId || !confirmed} />
     </>}
     <Text style={styles.subtitle}>Meu fechamento diário</Text>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { levelLabel } from '../utils/labels';
+import { dedupeExercises, levelLabel } from '../utils/labels';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
@@ -41,6 +41,8 @@ export function WorkoutComposer({ students, onUpdated }: {
   const [assessmentId, setAssessmentId] = useState('');
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [exerciseLibrary, setExerciseLibrary] = useState<Exercise[]>([]);
+  const [exerciseQuery, setExerciseQuery] = useState('');
+  const [exerciseLimit, setExerciseLimit] = useState(60);
   const [fetching, setFetching] = useState(false);
   const [goal, setGoal] = useState('');
   const [level, setLevel] = useState('');
@@ -196,10 +198,22 @@ export function WorkoutComposer({ students, onUpdated }: {
       <Input label="Observações profissionais" value={notes} onChangeText={setNotes} />
     </View>
     <Text style={styles.label}>Biblioteca de exercícios</Text>
-    <View style={styles.actions}>{exerciseLibrary.slice(0, 60).map((exercise) => <Button key={exercise.id}
+    <TextInput testID="studio-exercise-search" accessibilityLabel="Buscar exercício na biblioteca" placeholder="Buscar exercício (nome ou grupo muscular)"
+      placeholderTextColor="#64748b" style={styles.input} value={exerciseQuery} onChangeText={(text) => { setExerciseQuery(text); setExerciseLimit(60); }} />
+    {(() => {
+      const fold = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+      const q = fold(exerciseQuery.trim());
+      const matching = dedupeExercises(exerciseLibrary as (Exercise & { id: string; name: string })[]).filter((exercise) => !q ||
+        fold(exercise.name).includes(q) || fold(String((exercise as { muscleGroup?: string | null }).muscleGroup ?? '')).includes(q));
+      return <>
+        <Text style={styles.muted}>Exibindo {Math.min(exerciseLimit, matching.length)} de {matching.length} exercício(s).</Text>
+        <View style={styles.actions}>{matching.slice(0, exerciseLimit).map((exercise) => <Button key={exercise.id}
       testID={`studio-exercise-${exercise.id}`}
       label={`${exercise.name}${selectedExerciseId === exercise.id ? ' ✓' : ''}`}
       onPress={() => { setSelectedExerciseId(exercise.id); setSelectedEquipmentId(''); setCompatibleExerciseId(''); setCompatibleEquipment([]); }} />)}</View>
+        {matching.length > exerciseLimit ? <Button testID="studio-exercise-more" label={`Mostrar mais ${Math.min(60, matching.length - exerciseLimit)}`} onPress={() => setExerciseLimit((n) => n + 60)} /> : null}
+      </>;
+    })()}
     {selectedExerciseId ? <View style={styles.actions}>
       <Button testID="studio-compatibility-search" label="Buscar equipamentos compatíveis" disabled={loadingEquipment}
         onPress={() => { void loadCompatibleEquipment(); }} />
