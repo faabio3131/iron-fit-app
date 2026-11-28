@@ -204,3 +204,15 @@ test('OWNER must explicitly confirm A1 withdrawal; success requires NFCore absen
   await waitFor(()=>expect(denied.getAllByText(/Vínculo/).length).toBeGreaterThan(0));
   expect(denied.queryByTestId('fiscal-a1-withdraw-open')).toBeNull();
 });
+
+test('A1 vault controls stay available when the IRON runtime is PROD (Vault scope is homologation)', async () => {
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/financial/fiscal/scope-binding') return {environment:'PROD',externalTenantId:'t',externalUnitId:'u',active:true};
+    if (path === '/financial/fiscal/handoffs') return [];
+    throw new Error('unavailable');
+  });
+  const view=render(<FiscalCenter canManageA1 />);
+  await waitFor(()=>expect(view.getByTestId('fiscal-a1-withdraw-open')).toBeTruthy());
+  expect(view.getByTestId('fiscal-a1-vault-status')).toBeTruthy();
+});

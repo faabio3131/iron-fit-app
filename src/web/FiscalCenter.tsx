@@ -170,6 +170,11 @@ function ActionButton({
   );
 }
 
+/** IRON runtime HOMOLOG or PROD; the A1 is always stored in the NFCore homologation Vault. */
+function a1RuntimeAllowed(environment: string | null | undefined): boolean {
+  return environment === 'HOMOLOG' || environment === 'PROD';
+}
+
 export function FiscalCenter({ canManageA1 = false }: { canManageA1?: boolean }) {
   const [binding, setBinding] = useState<any>(null);
   const [activation, setActivation] = useState<FiscalActivationReadiness | null>(null);
@@ -311,7 +316,7 @@ export function FiscalCenter({ canManageA1 = false }: { canManageA1?: boolean })
 
   async function withdrawA1() {
     if (!canManageA1 || a1Busy || !a1WithdrawConfirm || withdrawInFlight.current ||
-        !binding?.active || binding.environment !== 'HOMOLOG') return;
+        !binding?.active || !a1RuntimeAllowed(binding.environment)) return;
     withdrawInFlight.current = true;
     setA1Busy(true);
     setA1WithdrawConfirm(false);
@@ -524,7 +529,7 @@ export function FiscalCenter({ canManageA1 = false }: { canManageA1?: boolean })
             disabled={a1Busy}
             onPress={() => { void checkA1Status(); }}
           />
-          {binding?.active && binding.environment === 'HOMOLOG' ? <>
+          {binding?.active && a1RuntimeAllowed(binding.environment) ? <>
             <ActionButton
               danger secondary testID="fiscal-a1-withdraw-open"
               label="Retirar certificado do cofre"
@@ -562,7 +567,7 @@ export function FiscalCenter({ canManageA1 = false }: { canManageA1?: boolean })
                 testID="fiscal-a1-upload"
                 label={a1Busy ? 'Validando no cofre…' : a1Status === 'STORED' ? 'Substituir certificado no NFCore' : 'Enviar diretamente ao NFCore'}
                 disabled={a1Busy || !a1File || !a1Password || !binding?.active ||
-                  activation?.environment !== 'HOMOLOG'}
+                  !a1RuntimeAllowed(activation?.environment)}
                 onPress={() => { void uploadA1(); }}
               />
             </>
