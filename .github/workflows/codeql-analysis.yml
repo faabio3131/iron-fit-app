@@ -10,6 +10,9 @@ on:
 
 permissions:
   security-events: write
+  # actions: read é obrigatório para repositórios privados (o analyze consulta
+  # a API de workflow runs no pós-processamento do SARIF).
+  actions: read
   contents: read
 
 jobs:
