@@ -1,0 +1,32 @@
+name: Gitleaks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Varredura de segredos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Baixar gitleaks (binário oficial, versão fixa)
+        run: |
+          curl -fsSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+      - name: Varredura do diff do PR
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff "${{ github.event.pull_request.base.sha }}...HEAD" > /tmp/diff.patch || true
+          ./gitleaks detect --source . --pipe /tmp/diff.patch --redact --exit-code 1
+      - name: Varredura do último commit (push na main)
+        if: github.event_name == 'push'
+        run: ./gitleaks detect --source . --log-opts="-1" --redact --exit-code 1
