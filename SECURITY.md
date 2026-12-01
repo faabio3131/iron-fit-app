@@ -12,6 +12,10 @@ Use a aba **Security -> Report a vulnerability** do repositório (private vulner
 
 Inclua: componente afetado, versão/commit, passos de reprodução e impacto estimado. Resposta esperada: confirmação em até 5 dias úteis e correção priorizada conforme severidade.
 
+## Análise de código (CodeQL)
+
+O repositório é privado em conta pessoal, cenário em que o code scanning (CodeQL) exige GitHub Advanced Security e não está disponível. A cobertura estática atual é composta pelo gate `npm audit --audit-level=high` no CI, pelo eslint e pela varredura de segredos (gitleaks). Quando o repositório for movido para uma organização com GHAS (ou tornado público), reative um workflow `codeql-analysis.yml` seguindo o mesmo padrão já ativo em `faabio3131/iron-fit-backend`.
+
 ## Checklist de segurança (app)
 
 - [ ] Tokens de sessão apenas em `expo-secure-store` no mobile
