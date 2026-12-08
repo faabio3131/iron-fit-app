@@ -41,3 +41,6 @@ NFCore #562 + backend #277: UI de proprietário com confirmação explícita de 
 
 ### CURRENT 19/11/2026 — P3 integrado, saldo P6/O23
 - PR #133 funcional, sem refinamento de estilos, MERGED na main `73c1a263632135fd4a41a924001e011931e67023`; CI pré-merge #44614672989 SUCCESS. CI pós-merge #44625645098 em execução no checkpoint. #132 reconciliada com main; permanece somente saldo P6/A1 e refinamentos #110/estilos. Preservar todos os componentes e testes do HEAD anterior. Revisão independente fiscal e aceite visual específico ainda exigidos; sem produção ou deploy neste checkpoint.
+
+### CURRENT — 08/12/2026 — IF-Q-01 / IF-P1-03: governança do catálogo global
+- Base app `82d71b3db0bb3668a8a16fdb51dd6510399665cf`; backend #321 integrado em 0a1ffdbcb0d8d86e7192be4d30a25976a40eb815, CI pós-merge 4/4 SUCCESS. Academias mantêm pesquisa/filtros/vídeos aprovados/compatibilidade; escrita global migra à plataforma FM, com reautenticação administrativa. Contagem de uso somente do tenant; não inventar zero. Sem alteração visual global, sem deploy. Candidata depende de contrato backend correspondente; CI local/cumulativa pendente. Cronograma canônico issue backend #243. Não publicar isoladamente.

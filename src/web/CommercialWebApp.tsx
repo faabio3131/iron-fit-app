@@ -546,7 +546,7 @@ function TenantCommercialWebApp() {
     return <ExercisesLibraryPanel
       key={activeTenantId ?? 'sem-academia'}
       exercises={list(data.exercises)}
-      canCreate={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')}
+      canCreate={false}
       onUpdated={() => loadModule('exercises')}
     />;
   }

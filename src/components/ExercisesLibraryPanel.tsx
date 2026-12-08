@@ -39,8 +39,9 @@ function warning(value: unknown): string[] {
   }
   return lines;
 }
-export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
+export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated, platformCatalog = false, beforeCreate }: {
   exercises: Exercise[]; canCreate: boolean; onUpdated: () => Promise<void>;
+  platformCatalog?: boolean; beforeCreate?: () => Promise<void>;
 }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
@@ -90,8 +91,10 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
   }
   async function createExercise() {
     if (!canCreate || !name.trim() || !validVideo || busy) return;
+    if (platformCatalog && !beforeCreate) return;
     setBusy(true); setError(''); setNotice('');
     try {
+      if (beforeCreate) await beforeCreate();
       await api('/exercises', undefined, { method: 'POST', body: JSON.stringify({
         name: name.trim(),
         ...(newGroup.trim() ? { muscleGroup: newGroup.trim() } : {}),
@@ -112,7 +115,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
   return <View>
     <GlowCard style={styles.card}>
       <Text style={styles.heading}>Biblioteca de exercícios</Text>
-      <Text style={styles.muted}>Pesquise exercícios globais e identifique equipamentos compatíveis do inventário da academia. Onde não houver vídeo associado, a busca no YouTube ajuda na curadoria; resultados de busca não são demonstrações validadas.</Text>
+      <Text style={styles.muted}>{platformCatalog ? 'Curadoria global da FM Tecnologia. A publicação afeta todas as academias e exige confirmação administrativa.' : 'Pesquise exercícios globais e identifique equipamentos compatíveis do inventário da academia. O cadastro global é governado pela FM Tecnologia. Onde não houver vídeo associado, a busca no YouTube ajuda na curadoria; resultados de busca não são demonstrações validadas.'}</Text>
       {exercises.length ? <IronBarChart orientation="horizontal" showAverage={false} testID="exercise-group-chart"
         accessibilityLabel="Exercícios da biblioteca por grupo muscular"
         bars={(() => {
@@ -146,7 +149,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
           <Text style={styles.muted}>
             {[x.muscleGroup ? groupLabel(x.muscleGroup) : null, x.movement, x.level ? levelLabel(x.level) : null].filter(Boolean).join(' · ') || 'Grupo, movimento e nível a definir na curadoria'}
           </Text>
-          <Text style={styles.muted}>Utilizado em {x._count?.workoutExercises ?? 0} prescrição(ões) de treino.</Text>
+          {!platformCatalog && typeof x._count?.workoutExercises === 'number' ? <Text style={styles.muted}>Utilizado em {x._count.workoutExercises} prescrição(ões) de treino nesta academia.</Text> : null}
           {notes.length ? <View style={styles.caution}>
             <Text style={styles.cautionTitle}>Contraindicações e cuidados</Text>
             {notes.map((n, i) => <Text key={i} style={styles.muted}>{n}</Text>)}
@@ -155,8 +158,8 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
             {hasVideo ? <Action testID={`exercise-video-${x.id}`} label="Abrir vídeo" onPress={() => { void Linking.openURL(x.videoUrl as string).catch(() => setError('Não foi possível abrir o vídeo.')); }} /> : null}
             {!hasVideo ? <Action testID={`exercise-video-discover-${x.id}`} label="Pesquisar demonstração no YouTube"
               onPress={() => { void Linking.openURL(`https://www.youtube.com/results?search_query=${encodeURIComponent(x.name + ' execução correta exercício')}`).catch(() => setError('Não foi possível abrir a pesquisa de vídeos.')); }} /> : null}
-            <Action testID={`exercise-compatibility-${x.id}`} label="Ver equipamentos compatíveis"
-              disabled={busy} onPress={() => { void loadCompatible(x.id); }} />
+            {!platformCatalog ? <Action testID={`exercise-compatibility-${x.id}`} label="Ver equipamentos compatíveis"
+              disabled={busy} onPress={() => { void loadCompatible(x.id); }} /> : null}
           </View>
           {selectedExerciseId === x.id && compatible[x.id] ? <View style={styles.compat}>
             <Text style={styles.white}>Compatibilidade com o inventário</Text>
@@ -172,7 +175,7 @@ export function ExercisesLibraryPanel({ exercises, canCreate, onUpdated }: {
     </GlowCard>
     {canCreate ? <GlowCard style={styles.card}>
       <Text style={styles.heading}>Cadastrar exercício</Text>
-      <Text style={styles.muted}>Os campos são persistidos no domínio canônico de exercícios.</Text>
+      <Text style={styles.muted}>Publicação no catálogo global. Confirme a técnica, contraindicações e direitos de uso de qualquer vídeo antes de cadastrar.</Text>
       <TextInput testID="exercise-name" placeholder="Nome do exercício" value={name} onChangeText={setName}
         placeholderTextColor="#64748b" style={styles.input} />
       <TextInput placeholder="Grupo muscular" value={newGroup} onChangeText={setNewGroup}

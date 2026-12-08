@@ -105,3 +105,9 @@ test('C02 exercise creation validates secure video URL and uses canonical exerci
   const call = mockApi.mock.calls.find(([p, , o]) => p === '/exercises' && o?.method === 'POST');
   expect(JSON.parse(call[2].body)).toEqual({ name: 'Puxada alta', videoUrl: 'https://example.test/video' });
 });
+
+test('catalog does not invent a zero count when the API omits usage', () => {
+  const view = render(<ExercisesLibraryPanel exercises={[{ id: 'without-count', name: 'Exercício sem contagem' }]} canCreate={false} onUpdated={mockReload} />);
+  expect(view.queryByText(/Utilizado em 0/)).toBeNull();
+  expect(view.queryByTestId('exercise-create')).toBeNull();
+});
