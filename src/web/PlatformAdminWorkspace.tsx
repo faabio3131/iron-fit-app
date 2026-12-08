@@ -284,16 +284,25 @@ function PlatformExerciseCatalog() {
   const [factor, setFactor] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const mounted = useRef(true);
   const load = useCallback(async () => {
+    if (!mounted.current) return;
     setLoading(true); setError('');
     try {
       const response = await api('/exercises');
       if (!Array.isArray(response)) throw new Error('Catálogo indisponível.');
-      setRows(response);
-    } catch (reason) { setError(messageOf(reason)); }
-    finally { setLoading(false); }
+      if (mounted.current) setRows(response);
+    } catch (reason) { if (mounted.current) setError(messageOf(reason)); }
+    finally { if (mounted.current) setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    mounted.current = true;
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => {
+      clearTimeout(timer);
+      mounted.current = false;
+    };
+  }, [load]);
   async function confirmPublication() {
     try {
       const state = await api('/auth/step-up', undefined, {
