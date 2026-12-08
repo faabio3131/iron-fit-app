@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { IronBrand } from '../components/IronBrand';
 import { GlowCard } from '../components/GlowCard';
+import { ExercisesLibraryPanel } from '../components/ExercisesLibraryPanel';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { colors } from '../theme/colors';
@@ -70,8 +71,8 @@ function TextField({ label, value, onChangeText, testID }: { label: string; valu
 
 /**
  * Área de plataforma da FM Tecnologia para SUPER_ADMIN sem academia ativa.
- * Não consulta nenhum dado de academia: só a conexão global do WhatsApp (Evolution),
- * cujo segredo vai direto ao Cofre pelo backend e nunca volta para a tela.
+ * Não consulta dados de academia: conexão global Evolution e curadoria global de exercícios.
+ * O segredo da Evolution vai direto ao Cofre e nunca volta para a tela.
  */
 export function PlatformAdminWorkspace() {
   const { profile, logout } = useAuth();
@@ -198,6 +199,7 @@ export function PlatformAdminWorkspace() {
   }
 
   const configured = !!connection?.credentialConfigured;
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   return (
     <View style={styles.app} testID="platform-admin-workspace">
@@ -262,9 +264,63 @@ export function PlatformAdminWorkspace() {
             )}
           </View>
         </GlowCard>
+        <GlowCard style={styles.section}>
+          <Text style={styles.sectionTitle}>Catálogo global de exercícios</Text>
+          <Text style={styles.muted}>Curadoria da biblioteca compartilhada, sem consultar prescrições de academias.</Text>
+          <TouchableOpacity accessibilityRole="button" testID="platform-exercise-catalog-toggle" style={styles.secondary} onPress={() => setCatalogOpen(v => !v)}>
+            <Text style={styles.secondaryText}>{catalogOpen ? 'Fechar catálogo global' : 'Abrir catálogo global'}</Text>
+          </TouchableOpacity>
+          {catalogOpen ? <PlatformExerciseCatalog /> : null}
+        </GlowCard>
       </ScrollView>
     </View>
   );
+}
+
+function PlatformExerciseCatalog() {
+  const { profile } = useAuth();
+  const [rows, setRows] = useState<React.ComponentProps<typeof ExercisesLibraryPanel>['exercises']>([]);
+  const [password, setPassword] = useState('');
+  const [factor, setFactor] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const mounted = useRef(true);
+  const load = useCallback(async () => {
+    if (!mounted.current) return;
+    setLoading(true); setError('');
+    try {
+      const response = await api('/exercises');
+      if (!Array.isArray(response)) throw new Error('Catálogo indisponível.');
+      if (mounted.current) setRows(response);
+    } catch (reason) { if (mounted.current) setError(messageOf(reason)); }
+    finally { if (mounted.current) setLoading(false); }
+  }, []);
+  useEffect(() => {
+    mounted.current = true;
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => {
+      clearTimeout(timer);
+      mounted.current = false;
+    };
+  }, [load]);
+  async function confirmPublication() {
+    try {
+      const state = await api('/auth/step-up', undefined, {
+        method: 'POST', body: JSON.stringify({ currentPassword: password, ...(factor.trim() ? { mfaCode: factor.trim() } : {}) }),
+      });
+      if (state?.active !== true) throw new Error('Confirmação administrativa necessária.');
+    } finally { setPassword(''); setFactor(''); }
+  }
+  return <View testID="platform-exercise-catalog">
+    <SecretField label="Senha para confirmar a publicação global" value={password} onChangeText={setPassword} testID="platform-exercise-password" />
+    {profile?.mfaEnabled ? <SecretField label="Código MFA" value={factor} onChangeText={setFactor} testID="platform-exercise-mfa" /> : null}
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+    {loading ? <ActivityIndicator color={colors.accent} /> : null}
+    <ExercisesLibraryPanel exercises={rows} platformCatalog canCreate beforeCreate={async () => {
+      if (!password.trim()) throw new Error('Informe sua senha para publicar.');
+      await confirmPublication();
+    }} onUpdated={load} />
+  </View>;
 }
 
 const styles = StyleSheet.create({

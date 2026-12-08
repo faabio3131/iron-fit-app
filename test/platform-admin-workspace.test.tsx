@@ -95,3 +95,32 @@ describe('Plataforma FM (SUPER_ADMIN sem academia)', () => {
     await waitFor(() => expect(view.getByText('Verificação concluída.')).toBeTruthy());
   });
 });
+
+test('global catalog loads only on explicit navigation and requires administrative confirmation before POST', async () => {
+  mockApi.mockReset();
+  mockAuth.current = superAdmin;
+  mockApi.mockImplementation(async (path: string, _token: unknown, options?: any) => {
+    if (path === '/admin/integrations/connections') return [];
+    if (path === '/exercises' && !options) return [{ id: 'exercise-a', name: 'Remada', _count: { workoutExercises: 99 } }];
+    if (path === '/auth/step-up') return { active: true };
+    if (path === '/exercises' && options?.method === 'POST') return { id: 'new-exercise' };
+    throw new Error('Unexpected API path: ' + path);
+  });
+  const view = render(<PlatformAdminWorkspace />);
+  expect(mockApi.mock.calls.some(c => c[0] === '/exercises')).toBe(false);
+  fireEvent.press(view.getByTestId('platform-exercise-catalog-toggle'));
+  await waitFor(() => expect(view.getByText('Remada')).toBeTruthy());
+  expect(view.queryByTestId('exercise-compatibility-exercise-a')).toBeNull();
+  expect(view.queryByText(/99 prescrição/)).toBeNull();
+  fireEvent.changeText(view.getByTestId('exercise-name'), 'Puxada');
+  fireEvent.press(view.getByTestId('exercise-create'));
+  await waitFor(() => expect(view.getByTestId('exercise-error')).toBeTruthy());
+  expect(mockApi.mock.calls.some(c => c[0] === '/exercises' && c[2]?.method === 'POST')).toBe(false);
+  fireEvent.changeText(view.getByTestId('platform-exercise-password'), 'fixture-admin-password');
+  fireEvent.press(view.getByTestId('exercise-create'));
+  await waitFor(() => expect(mockApi.mock.calls.some(c => c[0] === '/exercises' && c[2]?.method === 'POST')).toBe(true));
+  const writes = mockApi.mock.calls.filter(c => c[2]?.method === 'POST');
+  expect(writes.map(c => c[0])).toEqual(['/auth/step-up', '/exercises']);
+  expect(JSON.parse(writes[1][2].body)).toEqual({ name: 'Puxada' });
+  expect(view.getByTestId('platform-exercise-password').props.value).toBe('');
+});
