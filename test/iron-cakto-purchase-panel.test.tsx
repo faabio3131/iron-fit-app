@@ -12,11 +12,15 @@ const authority = {
 const url = 'https://pay.cakto.com.br/offer-official?sck=fa9c7a11-5725-4495-bc16-f09a86c52d3e';
 const offer = { planCode: 'IRON_PRO', name: 'IRON Pro', interval: 'monthly', amountMinor: 26900, currency: 'BRL' };
 const startOffer = { planCode: 'IRON_START', name: 'IRON Start', interval: 'monthly', amountMinor: 14700, currency: 'BRL' };
+const noContract = { source: 'FM_COMMAND_CANONICAL', authority: 'FM_COMMAND',
+  checkedAt: '2026-12-09T10:00:00.000Z', settlementConfirmedByThisView: false,
+  subscription: null, invoices: [] };
 beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (path: string) => {
     if (path === '/saas-billing/authority') return authority;
     if (path === '/saas-billing/current') return { authority, projection: 'LEGACY_READ_ONLY', invoices: [] };
+    if (path === '/commercial/billing/current') return noContract;
     if (path === '/commercial/billing/offers') return { plans: [offer] };
     if (path === '/commercial/billing/checkout') return {
       checkoutUrl: url, provider: 'CAKTO', productCode: 'IRON_FIT_CORE', pendingConfirmation: true,
@@ -63,6 +67,7 @@ test('invalid Cakto URL or conflicting response fails closed', async () => {
   mockApi.mockImplementation(async (path: string) => {
     if (path === '/saas-billing/authority') return authority;
     if (path === '/saas-billing/current') return { authority };
+    if (path === '/commercial/billing/current') return noContract;
     if (path === '/commercial/billing/offers') return { plans: [offer] };
     if (path === '/commercial/billing/checkout') return {
       checkoutUrl: 'https://evil.example/checkout', provider: 'CAKTO',
@@ -104,11 +109,22 @@ test('commercial offer failures are classified without inventing a missing plan 
 });
 
 test('legacy read-model absence does not imply no FM Command subscription', async () => {
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/saas-billing/authority') return authority;
+    if (path === '/saas-billing/current') return { authority, projection: 'LEGACY_READ_ONLY', invoices: [] };
+    if (path === '/commercial/billing/current') throw new Error('Command indisponível');
+    if (path === '/commercial/billing/offers') return { plans: [offer] };
+    throw new Error('Unexpected path ' + path);
+  });
   const view = render(<SaasBillingPanel canPurchase />);
   await waitFor(() => expect(view.getByTestId('saas-billing-legacy-absence')).toBeTruthy());
   expect(view.getByText(/não significa que sua academia não tenha assinatura no FM Command/i)).toBeTruthy();
   expect(view.queryByText('Não registrado')).toBeNull();
-  expect(view.getByTestId('iron-cakto-buy-IRON_PRO')).toBeTruthy();
+  expect(view.getByTestId('iron-cakto-readback-required')).toBeTruthy();
+  const button = view.getByTestId('iron-cakto-buy-IRON_PRO');
+  expect(button.props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(button);
+  expect(mockApi.mock.calls.some(([path]) => path === '/commercial/billing/checkout')).toBe(false);
 });
 
 test('OWNER with expired step-up sees authorization reason instead of fake missing plans', async () => {
@@ -178,6 +194,7 @@ test('P3 uncertain checkout HTTP retry preserves the original invoice idempotenc
   mockApi.mockImplementation(async (path: string) => {
     if (path === '/saas-billing/authority') return authority;
     if (path === '/saas-billing/current') return { authority, projection: 'LEGACY_READ_ONLY' };
+    if (path === '/commercial/billing/current') return noContract;
     if (path === '/commercial/billing/offers') return { plans: [offer] };
     if (path === '/commercial/billing/checkout') {
       requests++;
@@ -212,6 +229,7 @@ test('P3 synchronous double press creates only one Command checkout request', as
   mockApi.mockImplementation(async (path: string) => {
     if (path === '/saas-billing/authority') return authority;
     if (path === '/saas-billing/current') return { authority };
+    if (path === '/commercial/billing/current') return noContract;
     if (path === '/commercial/billing/offers') return { plans: [offer] };
     if (path === '/commercial/billing/checkout') return response;
     throw new Error('unexpected API path: ' + path);
@@ -235,6 +253,7 @@ test('P3 different offers have distinct invoice keys and retrying a completed ch
   mockApi.mockImplementation(async (path: string) => {
     if (path === '/saas-billing/authority') return authority;
     if (path === '/saas-billing/current') return { authority };
+    if (path === '/commercial/billing/current') return noContract;
     if (path === '/commercial/billing/offers') return { plans: [offer, other] };
     if (path === '/commercial/billing/checkout') return {
       checkoutUrl: url, provider: 'CAKTO', productCode: 'IRON_FIT_CORE', pendingConfirmation: true,

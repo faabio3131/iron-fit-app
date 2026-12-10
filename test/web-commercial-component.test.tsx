@@ -4,6 +4,7 @@ import { CommercialWebApp } from '../src/web/CommercialWebApp';
 
 const mockApi = jest.fn();
 const mockLogout = jest.fn();
+let mockRole = 'OWNER';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../src/context/AuthContext', () => ({
@@ -12,7 +13,7 @@ jest.mock('../src/context/AuthContext', () => ({
       id: 'owner-1',
       name: 'Owner IRON',
       email: 'owner@example.com',
-      roles: ['OWNER'],
+      roles: [mockRole],
       permissions: ['gym.read'],
     },
     activeTenantId: 'gym-1',
@@ -109,4 +110,38 @@ test('C03 suspended tenant exposes only recovery navigation and requires owner s
   await waitFor(() => expect(view.getByTestId('admin-step-up-submit')).toBeTruthy());
   expect(view.queryByTestId('saas-billing-panel')).toBeNull();
   expect(mockApi.mock.calls.some(([path]) => path.startsWith('/saas-billing'))).toBe(false);
+});
+
+
+test('TRAINER starts on a permitted module without fetching the restricted cockpit', async () => {
+  mockRole = 'TRAINER';
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string) => payloadFor(path));
+  try {
+    const view = render(<CommercialWebApp />);
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/students'));
+    expect(view.queryByTestId('nav-overview')).toBeNull();
+    expect(view.getByTestId('nav-students').props.accessibilityState.selected).toBe(true);
+    expect(mockApi.mock.calls.some(([path]) => path.startsWith('/dashboard/'))).toBe(false);
+    view.unmount();
+  } finally { mockRole = 'OWNER'; }
+});
+
+test('entitlement refresh closes a now-unavailable module before loading again', async () => {
+  let granted = true;
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/product-entitlements/tenant/features' && !granted) return [];
+    return payloadFor(path);
+  });
+  const view = render(<CommercialWebApp />);
+  await waitFor(() => expect(view.getByTestId('nav-equipment')).toBeTruthy());
+  fireEvent.press(view.getByTestId('nav-equipment'));
+  await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/equipments'));
+  granted = false;
+  mockApi.mockClear();
+  fireEvent.press(view.getByText('Atualizar'));
+  await waitFor(() => expect(view.queryByTestId('nav-equipment')).toBeNull());
+  await waitFor(() => expect(view.getByTestId('nav-overview').props.accessibilityState.selected).toBe(true));
+  expect(mockApi.mock.calls.some(([path]) => path.startsWith('/equipments'))).toBe(false);
 });

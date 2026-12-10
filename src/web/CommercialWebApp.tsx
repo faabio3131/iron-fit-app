@@ -228,7 +228,8 @@ function TenantCommercialWebApp() {
   const narrow = viewportWidth < 560;
   const roles = useMemo<string[]>(() => Array.isArray(profile?.roles) ? profile.roles : [], [profile]);
   const permissions = useMemo<string[]>(() => Array.isArray(profile?.permissions) ? profile.permissions : [], [profile]);
-  const [active, setActive] = useState<ModuleKey>('overview');
+  const [requestedModule, setActive] = useState<ModuleKey>('overview');
+  const moduleEpoch = useRef(0);
   const firstTrialRouteChecked = useRef(false);
   const [entitlements, setEntitlements] = useState<Entitlement[]>([]);
   const [subscription, setSubscription] = useState<any>(null);
@@ -276,7 +277,13 @@ function TenantCommercialWebApp() {
   const blocked = shellReady && (!subscription || trial?.status === 'EXPIRED' || trial?.status === 'INACTIVE' || subscription?.status === 'SUSPENDED');
   const visible = useMemo(() => modules.filter((item) => allowed(item) && (!blocked || item.key === 'saasBilling' || item.key === 'security' || item.key === 'privacy')), [allowed, blocked]);
 
+  // Navigation, data loading and rendering use the same authority decision.
+  // Keep the recovery landing page for blocked subscriptions.
+  const active = visible.some((item) => item.key === requestedModule) ? requestedModule :
+    blocked ? requestedModule : visible[0]?.key ?? 'security';
+
   const loadShell = useCallback(async () => {
+    moduleEpoch.current++;
     setShellReady(false);
     setError('');
     const [features, current, trialState, onboardingState, stepUpState] = await Promise.all([
@@ -315,6 +322,9 @@ function TenantCommercialWebApp() {
   }, [activeTenantId, can, roles]);
 
   const loadModule = useCallback(async (key: ModuleKey) => {
+    if (!shellReady || blocked || !visible.some((item) => item.key === key) ||
+        (isRestrictedAdminModule(key) && !adminStepUpActive)) return;
+    const epoch = ++moduleEpoch.current;
     setLoading(true); setError('');
     try {
       const next: Record<string, any> = {};
@@ -345,9 +355,11 @@ function TenantCommercialWebApp() {
       if (key === 'financial') { [next.accounts, next.charges, next.students] = await Promise.all([api('/financial/accounts'), api('/financial/charges'), api('/students')]); }
       if (key === 'entitlements') { [next.features, next.configurations] = await Promise.all([api('/product-entitlements/tenant/features'), api('/product-entitlements/tenant/configurations')]); next.subscription = subscription; }
       if (key === 'creator') { [next.items, next.overview, next.analytics] = await Promise.all([api('/creator-network/content/tenant/items'), api('/creator-network/operations/tenant/overview'), api('/creator-network/operations/tenant/analytics?days=30')]); }
-      setData(next); setLoadedModule(key);
-    } catch (reason) { setError(message(reason)); setData({}); setLoadedModule(null); } finally { setLoading(false); }
-  }, [activeTenantId, adminStepUpActive, can, enabled, selectedStudent, subscription, visible]);
+      if (epoch === moduleEpoch.current) { setData(next); setLoadedModule(key); }
+    } catch (reason) {
+      if (epoch === moduleEpoch.current) { setError(message(reason)); setData({}); setLoadedModule(null); }
+    } finally { if (epoch === moduleEpoch.current) setLoading(false); }
+  }, [activeTenantId, adminStepUpActive, blocked, can, enabled, isRestrictedAdminModule, shellReady, subscription, visible]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -407,7 +419,7 @@ function TenantCommercialWebApp() {
       setAdminPassword('');
       setAdminPasswordVisible(false);
       setAdminSecondFactor('');
-      if (state?.active === true) await loadModule(active);
+      // A successful step-up changes the authority state; the guarded effect loads the module.
     } catch (reason) {
       setAdminStepUpActive(false);
       setAdminGateError(message(reason));
@@ -476,7 +488,7 @@ function TenantCommercialWebApp() {
 
   async function mutate(operation: () => Promise<unknown>, reset?: () => void) {
     setSaving(true); setError('');
-    try { await operation(); reset?.(); await loadShell(); await loadModule(active); if (active === 'schedule') setScheduleRefresh((current) => current + 1); } catch (reason) { setError(message(reason)); } finally { setSaving(false); }
+    try { await operation(); reset?.(); await loadShell(); if (active === 'schedule') setScheduleRefresh((current) => current + 1); } catch (reason) { setError(message(reason)); } finally { setSaving(false); }
   }
 
   function overview() {
@@ -785,6 +797,7 @@ function TenantCommercialWebApp() {
     />;
   }
   function content() {
+    if (!visible.some((item) => item.key === active)) return null;
     if (isRestrictedAdminModule(active) && !adminStepUpActive) return adminGateView();
     if (active === 'reception') return <ReceptionDesk key={'ReceptionDesk:' + (activeTenantId ?? 'sem-academia')} students={list(data.students)} />;
     if (active === 'alerts') return <ManagerAlertsPanel key={'ManagerAlertsPanel:' + (activeTenantId ?? 'sem-academia')} />;
@@ -808,7 +821,7 @@ function TenantCommercialWebApp() {
   const topBar = <View style={[styles.top, narrow && styles.topNarrow]}><IronBrand compact mobile={narrow} /><View style={[styles.actions, narrow && styles.actionsNarrow]}>{can('OWNER', 'MANAGER') ? <ManagerAlertBell onOpen={() => setActive('alerts')} /> : null}<Text numberOfLines={1} style={[styles.muted, narrow && styles.userNameNarrow]}>{profile?.name ?? profile?.email ?? 'Usuário'}</Text><Button testID="commercial-logout" secondary label="Sair" onPress={() => { void logout(); }} /></View></View>;
   if (!shellReady) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={styles.contentInner}>{error ? <Text style={styles.error}>{error}</Text> : <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Validando assinatura, período gratuito e funcionalidades disponíveis…</Text></View>}</View></View>;
   if (blocked) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.warning} testID="subscription-blocked"><Text style={styles.warningTitle}>Acesso comercial limitado</Text><Text style={styles.muted}>Seu acesso operacional está limitado. O período gratuito terminou ou a assinatura está inativa ou suspensa. As operações permanecem bloqueadas até a regularização. Assinatura IRON e Segurança continuam disponíveis para recuperação.</Text></View><Section title="Estado comercial"><Text style={styles.muted}>Avaliação: {trial?.status === 'EXPIRED' ? 'Expirada' : trial?.status === 'INACTIVE' ? 'Inativa' : trial?.status === 'TRIALING' ? 'Em andamento' : 'Situação não confirmada'}</Text><Text style={styles.muted}>Assinatura: {subscription?.status === 'SUSPENDED' ? 'Suspensa' : subscription?.status === 'CANCELED' ? 'Cancelada' : subscription?.status === 'ACTIVE' ? 'Ativa' : 'Situação não confirmada'}</Text></Section>{active === 'security' ? <AccountSecurityPanel /> : active === 'privacy' ? <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} /> : active === 'saasBilling' && can('SUPER_ADMIN', 'OWNER') ? (adminStepUpActive ? <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} /> : adminGateView()) : <Section title="Recuperação de acesso" subtitle="Selecione Segurança, Privacidade ou Assinatura IRON nas áreas permitidas ao seu perfil."><Text style={styles.muted}>A operação da academia permanece bloqueada até o backend confirmar a situação comercial.</Text></Section>}</ScrollView></View></View>;
-  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>{MODULE_SUBTITLES[active] ?? 'Gestão operacional da academia'}</Text></View><Button secondary label="Atualizar" onPress={() => { setPanelRevision((value) => value + 1); void loadShell().catch((reason) => setError(message(reason))); void loadModule(active); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loading && loadedModule !== active ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : <View key={active + ':' + panelRevision}>{content()}</View>}</ScrollView></View></View>;
+  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>{MODULE_SUBTITLES[active] ?? 'Gestão operacional da academia'}</Text></View><Button secondary label="Atualizar" onPress={() => { setPanelRevision((value) => value + 1); void loadShell().catch((reason) => setError(message(reason))); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loadedModule !== active && !(isRestrictedAdminModule(active) && !adminStepUpActive) && !error ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : <View key={active + ':' + panelRevision}>{loadedModule === active || (isRestrictedAdminModule(active) && !adminStepUpActive) ? content() : null}</View>}</ScrollView></View></View>;
 }
 
 const styles = StyleSheet.create({

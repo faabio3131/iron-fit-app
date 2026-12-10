@@ -20,6 +20,10 @@ test('commercial Web exposes canonical mutation paths for remaining operational 
   expect(web).not.toMatch(/JSON\.stringify\([^\n]*gymId/);
 });
 
-test('mutation refreshes both commercial shell and the active module', () => {
-  expect(web).toMatch(/await loadShell\(\); await loadModule\(active\)/);
+test('mutation refreshes authority before the guarded active-module effect', () => {
+  expect(web).toContain('await loadShell();');
+  expect(web).not.toMatch(/await loadShell\(\); await loadModule\(active\)/);
+  expect(web).toContain('if (!shellReady || blocked) return undefined;');
+  expect(web).toContain('void loadModule(active);');
+  expect(web).toContain('!visible.some((item) => item.key === key)');
 });

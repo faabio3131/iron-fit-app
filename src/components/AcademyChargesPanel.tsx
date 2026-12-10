@@ -51,7 +51,8 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
   const [checkoutResults, setCheckoutResults] = useState<Record<string, CheckoutResult>>({});
   const [checkoutError, setCheckoutError] = useState('');
   const [reconcileBusy, setReconcileBusy] = useState<string | null>(null);
-  const [reconcileNotice, setReconcileNotice] = useState('');
+  const [reconcileNotice, setReconcileNotice] = useState<{ chargeId: string; text: string } | null>(null);
+  const [eventNotice, setEventNotice] = useState<{ eventId: string; text: string } | null>(null);
   const [eventBusy, setEventBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -105,7 +106,7 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
 
   async function reconcileGatewayReceipt(chargeId: string) {
     if (reconcileBusy || !selectedAccountId) return;
-    setReconcileNotice('');
+    setReconcileNotice(null);
     setReconcileBusy(chargeId);
     try {
       const result = await api('/financial/charges/' + encodeURIComponent(chargeId) + '/reconcile-payment', undefined, {
@@ -113,18 +114,18 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
         body: JSON.stringify({ accountId: selectedAccountId }),
       }) as { status?: string; booked?: boolean; reversalBooked?: boolean; requiresReview?: boolean };
       if (result?.status === 'PAID' && result.booked === true) {
-        setReconcileNotice('Pagamento confirmado pelo gateway e registrado no financeiro da academia.');
+        setReconcileNotice({ chargeId, text: 'Pagamento confirmado pelo gateway e registrado no financeiro da academia.' });
         onUpdated?.();
       } else if (result?.status === 'REFUNDED' && result.reversalBooked === true) {
-        setReconcileNotice('Estorno integral confirmado pelo gateway e contabilizado. A revisão fiscal permanece separada.');
+        setReconcileNotice({ chargeId, text: 'Estorno integral confirmado pelo gateway e contabilizado. A revisão fiscal permanece separada.' });
         onUpdated?.();
       } else if (result?.requiresReview === true) {
-        setReconcileNotice('Divergência, estorno parcial ou contestação detectada. Revisão financeira humana obrigatória; nenhuma reversão integral automática.');
+        setReconcileNotice({ chargeId, text: 'Divergência, estorno parcial ou contestação detectada. Revisão financeira humana obrigatória; nenhuma reversão integral automática.' });
       } else {
-        setReconcileNotice('O gateway ainda não confirmou o pagamento. Nenhuma baixa financeira foi realizada.');
+        setReconcileNotice({ chargeId, text: 'O gateway ainda não confirmou o pagamento. Nenhuma baixa financeira foi realizada.' });
       }
     } catch {
-      setReconcileNotice('Não foi possível validar o recebimento no gateway. Nenhuma confirmação foi presumida.');
+      setReconcileNotice({ chargeId, text: 'Não foi possível validar o recebimento no gateway. Nenhuma confirmação foi presumida.' });
     } finally {
       setReconcileBusy(null);
     }
@@ -133,22 +134,22 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
   async function reconcileSignedEvent(eventId: string) {
     if (eventBusy || !selectedAccountId) return;
     setEventBusy(eventId);
-    setReconcileNotice('');
+    setEventNotice(null);
     try {
       const response = await api('/financial/gateway-events/' + encodeURIComponent(eventId) + '/reconcile', undefined, {
         method: 'POST',
         body: JSON.stringify({ accountId: selectedAccountId }),
       }) as { status?: string; processed?: boolean };
       if (response.status === 'RECONCILED' && response.processed !== false) {
-        setReconcileNotice('Evento conciliado após verificação diretamente no gateway.');
+        setEventNotice({ eventId, text: 'Evento conciliado após verificação diretamente no gateway.' });
         setProviderEvents((previous) => previous.map((event) =>
           event.id === eventId ? { ...event, status: 'RECONCILED' } : event));
         onUpdated?.();
       } else {
-        setReconcileNotice('Evento ainda não conciliado. Nenhum recebimento foi presumido.');
+        setEventNotice({ eventId, text: 'Evento ainda não conciliado. Nenhum recebimento foi presumido.' });
       }
     } catch {
-      setReconcileNotice('Não foi possível conferir o evento no gateway. O recebimento não foi presumido.');
+      setEventNotice({ eventId, text: 'Não foi possível conferir o evento no gateway. O recebimento não foi presumido.' });
     } finally {
       setEventBusy(null);
     }
@@ -228,6 +229,7 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
         <Text style={styles.muted}>Situação: {event.status === 'RECEIVED' ? 'Recebido — conferir cobrança' :
           event.status === 'UNMATCHED' ? 'Aguardando associação à cobrança' :
           event.status === 'IGNORED' ? 'Fora do escopo financeiro' : 'Revisão necessária'}</Text>
+        {eventNotice?.eventId === event.id ? <Text testID={'academy-event-reconciliation-notice-' + event.id} style={styles.notice}>{eventNotice.text}</Text> : null}
       </View>)}
     </View> : null}
     {rows.length ? rows.slice(0, 150).map((item) => <View key={item.id} style={styles.row} testID={'academy-charge-' + item.id}>
@@ -246,7 +248,7 @@ export function AcademyChargesPanel({ charges, accounts, selectedAccountId, savi
         label={reconcileBusy === item.id ? 'Conferindo gateway…' : 'Conferir situação no gateway'}
         disabled={saving || !!reconcileBusy}
         onPress={() => { void reconcileGatewayReceipt(item.id); }} /> : null}
-      {reconcileNotice ? <Text testID="academy-charge-reconciliation-notice" style={styles.notice}>{reconcileNotice}</Text> : null}
+      {reconcileNotice?.chargeId === item.id ? <Text testID="academy-charge-reconciliation-notice" style={styles.notice}>{reconcileNotice.text}</Text> : null}
       {item.status === 'PENDING' && !item.gatewayConnectionId && !checkoutResults[item.id] ? <Btn
         label="Registrar pagamento recebido" testID={'academy-charge-prepare-' + item.id}
         disabled={saving || !account} onPress={() => {
