@@ -12,7 +12,8 @@ test('B5 Web runtime exports the existing Expo app instead of creating a paralle
 test('B5 Web server has healthcheck, SPA fallback and no business API authority', async () => {
   const server = await source('scripts/serve-web.mjs');
   expect(server).toMatch(/req\.url === '\/health'/);
-  expect(server).toMatch(/join\(root, 'index\.html'\)/);
+  expect(server).toMatch(/existingFile\(resolve\(root, 'index\.html'\)\)/);
+  expect(server).toContain('insideRoot(physical)');
   expect(server).toMatch(/content-security-policy/);
   expect(server).not.toContain('/api/v1');
   expect(server).not.toContain('fetch(');
