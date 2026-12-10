@@ -55,7 +55,11 @@ jobs:
       - name: Instalar dependências
         run: npm ci
       - name: Gerar relatório npm audit
-        run: npm audit --json > .audit/npm-audit.json || true
+        run: |
+          mkdir -p .audit
+          status=0
+          npm audit --json > .audit/npm-audit.json || status=$?
+          test "$status" -le 1
       - name: Resumir vulnerabilidades HIGH/CRITICAL
         run: node scripts/ci-audit-summary.mjs .audit/npm-audit.json .audit/resumo.md
       - name: Abrir issue com o resumo

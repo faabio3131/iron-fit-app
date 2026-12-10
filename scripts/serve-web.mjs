@@ -1,8 +1,24 @@
 import http from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
+import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
-const root = join(process.cwd(), 'dist-web');
+const root = realpathSync(resolve(process.cwd(), 'dist-web'));
+
+function insideRoot(candidate) {
+  const rel = relative(root, candidate);
+  return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
+}
+
+function existingFile(candidate) {
+  try {
+    const physical = realpathSync(candidate);
+    if (!insideRoot(physical)) return { denied: true };
+    return statSync(physical).isFile() ? { path: physical } : {};
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return {};
+    return { denied: true };
+  }
+}
 const port = Number(process.env.PORT ?? '3000');
 
 const mime = {
@@ -28,8 +44,10 @@ function safePath(urlPath) {
     // Malformed URI encoding is untrusted request data, never a process error.
     return null;
   }
-  const canonical = decoded.replaceAll('\\\\', '/');
-  const segments = canonical.split('/').filter(Boolean);
+  // Reject separators/drive/ADS syntax not used in the exported Web URLs,
+  // including single Windows backslashes and encoded NULs.
+  if (decoded.includes('\\') || decoded.includes('\0') || decoded.includes(':')) return null;
+  const segments = decoded.split('/').filter(Boolean);
   if (segments.some((segment) => segment === '..')) return null;
   return segments.join('/');
 }
@@ -50,17 +68,25 @@ const server = http.createServer((req, res) => {
     res.end('Bad request');
     return;
   }
-  let candidate = join(root, relative || 'index.html');
-
-  if (!candidate.startsWith(root)) {
+  const target = resolve(root, relative || 'index.html');
+  if (!insideRoot(target)) {
     res.writeHead(400);
     res.end('Bad request');
     return;
   }
-
-  if (!existsSync(candidate) || !statSync(candidate).isFile()) {
-    candidate = join(root, 'index.html');
+  let file = existingFile(target);
+  if (file.denied) {
+    res.writeHead(400);
+    res.end('Bad request');
+    return;
   }
+  if (!file.path) file = existingFile(resolve(root, 'index.html'));
+  if (file.denied || !file.path) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+  const candidate = file.path;
 
   const type = mime[extname(candidate)] ?? 'application/octet-stream';
   res.writeHead(200, {
@@ -70,7 +96,9 @@ const server = http.createServer((req, res) => {
     'referrer-policy': 'strict-origin-when-cross-origin',
     'content-security-policy': "default-src 'self'; img-src 'self' data: https:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https: wss:;",
   });
-  createReadStream(candidate).pipe(res);
+  const stream = createReadStream(candidate);
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
 });
 
 server.listen(port, '0.0.0.0', () => {

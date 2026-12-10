@@ -36,6 +36,7 @@ test('real IRON Web server rejects malformed percent encoding and traversal with
   const port = await reserveEphemeralPort();
   await mkdir(join(cwd, 'dist-web'));
   await writeFile(join(cwd, 'dist-web/index.html'), '<!DOCTYPE html><title>IRON</title>');
+  await writeFile(join(cwd, 'outside.txt'), 'outside-fixture');
   const proc = spawn(process.execPath, [serverScript], {
     cwd, env: { ...process.env, PORT: String(port) }, stdio: 'ignore',
   });
@@ -52,12 +53,15 @@ test('real IRON Web server rejects malformed percent encoding and traversal with
     }
     assert.equal(ready, true, 'Web runtime failed readiness');
 
-    for (const path of ['/%', '/%ZZ', '/%E0%A4%A', '/%C3%28', '/%2e%2e/%2e%2e/etc/passwd']) {
+    for (const path of ['/%', '/%ZZ', '/%E0%A4%A', '/%C3%28', '/%2e%2e/%2e%2e/etc/passwd', '/%2e%2e%5coutside.txt', '/%5cfoo', '/C%3A/foo', '/index.html%00', '/index.html%3Aalternate']) {
       const response = await rawRequest(port, path);
       assert.equal(response.status, 400, `Unexpected static-server response for ${path}`);
       assert.equal(proc.exitCode, null, `Malformed request killed IRON server: ${path}`);
     }
 
+    const route = await rawRequest(port, '/students/123');
+    assert.equal(route.status, 200);
+    assert.ok(route.body.includes('IRON'), 'SPA fallback must remain available');
     const after = await rawRequest(port, '/health');
     assert.equal(after.status, 200, 'Web must remain healthy after malicious paths');
     const homepage = await rawRequest(port, '/');

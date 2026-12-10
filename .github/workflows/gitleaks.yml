@@ -19,14 +19,20 @@ jobs:
           fetch-depth: 0
       - name: Baixar gitleaks (binário oficial, versão fixa)
         run: |
-          curl -fsSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
-          tar -xzf gitleaks.tar.gz gitleaks
+          asset=gitleaks_8.21.2_linux_x64.tar.gz
+          base=https://github.com/gitleaks/gitleaks/releases/download/v8.21.2
+          curl -fsSL --retry 2 -o "$asset" "$base/$asset"
+          curl -fsSL --retry 2 -o checksums.txt "$base/gitleaks_8.21.2_checksums.txt"
+          awk -v asset="$asset" '$2 == asset && $1 ~ /^[0-9a-f]+$/ && length($1)==64 {print $1 "  " asset}' checksums.txt > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum -c selected.sha256
+          tar -xzf "$asset" gitleaks
           ./gitleaks version
       - name: Varredura do diff do PR
         if: github.event_name == 'pull_request'
         run: |
-          git diff "${{ github.event.pull_request.base.sha }}...HEAD" > /tmp/diff.patch || true
-          ./gitleaks detect --source . --pipe /tmp/diff.patch --redact --exit-code 1
+          git merge-base --is-ancestor "${{ github.event.pull_request.base.sha }}" HEAD
+          ./gitleaks detect --source . --log-opts="${{ github.event.pull_request.base.sha }}..HEAD" --redact --exit-code 1
       - name: Varredura do último commit (push na main)
         if: github.event_name == 'push'
         run: ./gitleaks detect --source . --log-opts="-1" --redact --exit-code 1
