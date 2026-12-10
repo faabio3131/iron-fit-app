@@ -359,7 +359,7 @@ function TenantCommercialWebApp() {
     } catch (reason) {
       if (epoch === moduleEpoch.current) { setError(message(reason)); setData({}); setLoadedModule(null); }
     } finally { if (epoch === moduleEpoch.current) setLoading(false); }
-  }, [activeTenantId, adminStepUpActive, blocked, can, enabled, isRestrictedAdminModule, selectedStudent, shellReady, subscription, visible]);
+  }, [activeTenantId, adminStepUpActive, blocked, can, enabled, isRestrictedAdminModule, shellReady, subscription, visible]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
