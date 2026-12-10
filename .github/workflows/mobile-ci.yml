@@ -32,7 +32,9 @@ jobs:
         run: npm ci
 
       - name: Dependency audit (high severity gate)
-        run: node scripts/dependency-audit.mjs
+        run: |
+          node --test test/dependency-audit-report.mjs
+          node scripts/dependency-audit.mjs
 
       - name: Typecheck
         run: npm run typecheck

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { parseAuditProcess } from "./audit-report-validation.mjs";
 
 const APPROVED = new Map([
   ["GHSA-vfj7-8cjw-p6xm", {
@@ -19,18 +20,20 @@ const APPROVED = new Map([
 
 const result = spawnSync("npm", ["audit", "--json"], {
   encoding: "utf8",
+  timeout: 120000,
+  maxBuffer: 16 * 1024 * 1024,
   shell: process.platform === "win32"
 });
 
 let audit;
 try {
-  audit = JSON.parse(result.stdout || "{}");
+  audit = parseAuditProcess(result);
 } catch {
-  console.error("DEPENDENCY_AUDIT_FAIL invalid npm audit JSON");
+  console.error("DEPENDENCY_AUDIT_FAIL npm audit unavailable or invalid report");
   process.exit(1);
 }
 
-const vulnerabilities = audit.vulnerabilities ?? {};
+const vulnerabilities = audit.vulnerabilities;
 
 function rootAdvisories(name, seen = new Set()) {
   if (seen.has(name)) return [];

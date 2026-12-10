@@ -50,3 +50,7 @@ NFCore #562 + backend #277: UI de proprietário com confirmação explícita de 
 - Billing: oferta válida não autoriza checkout sem leitura canônica válida do FM Command; ausência confirmada de assinatura é distinta de indisponibilidade. Preservada #317, sem preço ou cobrança local.
 - Shell Web: seleção efetiva e fetch/render subordinados aos módulos permitidos; refresh aguarda autoridade, não dispara fetch antigo; respostas superadas descartadas. Aviso de conciliação vinculado a charge/event, não replicado em outras linhas. Integrações: seleção não reconsulta catálogo e botões escuros têm texto legível.
 - Regressões direcionadas às rotas/permissões e ao estado financeiro. CI pendente; sem nova revisão integral de O e sem deploy. Checkpoint canônico issue backend #243.
+
+### 10/12/2026 — DELTA Q / gates de segurança Web
+- Servidor estático: rejeita sintaxe Windows/ADS/NUL e traversal, verifica caminho físico contido no diretório de exportação, preserva SPA fallback e saúde. Regressão HTTP real estendida.
+- npm audit: falha de processo/relatório, relatório incompleto e contagens incoerentes são bloqueadores; resumo semanal também fail-closed. Exceções expiradas não foram renovadas. Gitleaks: checksum oficial verificado e intervalo Git explícito, sem ignorar falha de diff. Sem novos providers, UI ou deploy; CI candidata pendente. CURRENT #243.

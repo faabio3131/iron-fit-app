@@ -2,6 +2,7 @@
 // Uso: node scripts/ci-audit-summary.mjs <arquivo-json> <arquivo-saida-md>
 // Sai sem criar arquivo quando não há vulnerabilidades relevantes.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { validateAuditReport } from './audit-report-validation.mjs';
 
 const [input, output] = process.argv.slice(2);
 if (!input || !output) {
@@ -9,11 +10,12 @@ if (!input || !output) {
   process.exit(2);
 }
 
-let report = {};
+let report;
 try {
-  report = JSON.parse(readFileSync(input, 'utf8'));
+  report = validateAuditReport(JSON.parse(readFileSync(input, 'utf8')));
 } catch {
-  report = { error: 'relatório de auditoria inválido ou indisponível' };
+  console.error('DEPENDENCY_AUDIT_FAIL relatório inválido ou indisponível');
+  process.exit(1);
 }
 
 const vulns = (report.vulnerabilities && Object.values(report.vulnerabilities)) || [];
