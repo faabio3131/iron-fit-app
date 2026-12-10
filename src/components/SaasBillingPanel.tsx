@@ -271,7 +271,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   }
 
   async function beginCheckout(offer: CommercialOffer) {
-    if (!canPurchase || checkoutLoading || checkoutInFlight.current || !validOffer(offer) ||
+    if (!canPurchase || !authority || !canonical || loading || checkoutLoading || checkoutInFlight.current || !validOffer(offer) ||
         !(canOpenOffer(offer) || upgradeAtRenewal(offer)?.open)) return;
     checkoutInFlight.current = true;
     setCheckoutLoading(true);
@@ -361,7 +361,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   const pendingResumable = currentStatus === 'PENDING' && offers.some(pendingMatchesOffer);
   const pendingContract = pendingResumable;
   const stalePending = currentStatus === 'PENDING' && !pendingResumable && offers.length > 0;
-  const canOpenOffer = (offer: CommercialOffer) => !existingContract &&
+  const canOpenOffer = (offer: CommercialOffer) => canonical !== null && !existingContract &&
     (!pendingContract || pendingMatchesOffer(offer));
 
   // Commercial rule: only upgrades are offered. The current price comes from the
@@ -407,6 +407,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     {authority && !loading && canPurchase ? <GlowCard style={styles.card}>
       <Text style={styles.title}>Contratar IRON FIT CORE</Text>
       <Text style={styles.muted}>Veja os valores oficiais de contratação. A compra é vinculada à sua academia e finalizada na Cakto.</Text>
+      {!canonical ? <Text testID="iron-cakto-readback-required" style={styles.warning}>A assinatura atual não pôde ser confirmada. Atualize a situação antes de contratar.</Text> : null}
       {existingContract ? <Text testID="iron-existing-contract" style={styles.muted}>Você já possui uma assinatura registrada. Uma nova contratação não substitui o contrato atual. Para subir de plano, a mudança abre nos {UPGRADE_WINDOW_DAYS} dias antes da renovação; descer de plano não está disponível.</Text> : null}
       {pendingContract ? <Text style={styles.muted}>Há uma contratação pendente. Retome a oferta correspondente à fatura já gerada.</Text> : null}
       {stalePending ? <Text testID="iron-stale-pending" style={styles.muted}>A contratação iniciada antes não corresponde a um plano vigente. Escolha um plano abaixo para contratar.</Text> : null}

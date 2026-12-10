@@ -71,10 +71,10 @@ test('provider reconciliation updates financial workspace only after verified PA
     throw new Error('Unexpected API path');
   });
   const screen = render(<AcademyChargesPanel {...props}
-    charges={[{ ...charge, gatewayConnectionId: 'connection-a' }]}
+    charges={[{ ...charge, gatewayConnectionId: 'connection-a' }, { ...charge, id: 'charge-b', gatewayConnectionId: 'connection-a' }]}
     onUpdated={onUpdated} />);
   fireEvent.press(screen.getByTestId('academy-charge-verify-gateway-' + charge.id));
-  await waitFor(() => expect(screen.getByText(/Pagamento confirmado pelo gateway/)).toBeTruthy());
+  await waitFor(() => expect(screen.getAllByText(/Pagamento confirmado pelo gateway/)).toHaveLength(1));
   expect(onUpdated).toHaveBeenCalledTimes(1);
   expect(props.onPay).not.toHaveBeenCalled();
 });

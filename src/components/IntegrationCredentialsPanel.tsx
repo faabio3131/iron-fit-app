@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -225,7 +225,7 @@ function ActionButton({
       onPress={onPress}
       disabled={disabled}
     >
-      <Text style={styles.buttonText}>{label}</Text>
+      <Text style={[styles.buttonText, (secondary || danger) && styles.buttonTextOnDark]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -239,6 +239,7 @@ export function IntegrationCredentialsPanel({
   const [environment, setEnvironment] = useState('');
   const [connections, setConnections] = useState<Connection[]>([]);
   const [selectedProviderCode, setSelectedProviderCode] = useState('');
+  const selectedProviderRef = useRef('');
   const [authModel, setAuthModel] = useState('');
   const [capabilities, setCapabilities] = useState<string[]>([]);
   const [publicConfigRows, setPublicConfigRows] = useState<PublicConfigRow[]>([
@@ -280,8 +281,9 @@ export function IntegrationCredentialsPanel({
       setProviders(nextProviders);
       setEnvironment(typeof catalog?.environment === 'string' ? catalog.environment : '');
       setConnections(Array.isArray(current) ? current : []);
-      if (!selectedProviderCode && nextProviders.length > 0) {
+      if (!selectedProviderRef.current && nextProviders.length > 0) {
         const first = nextProviders[0];
+        selectedProviderRef.current = first.providerCode;
         setSelectedProviderCode(first.providerCode);
         setAuthModel(first.authModels?.[0] ?? '');
         setCapabilities(commercialCapabilities(first));
@@ -291,7 +293,7 @@ export function IntegrationCredentialsPanel({
     } finally {
       setLoading(false);
     }
-  }, [selectedProviderCode]);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -301,6 +303,7 @@ export function IntegrationCredentialsPanel({
   }, [load]);
 
   function selectProvider(provider: Provider) {
+    selectedProviderRef.current = provider.providerCode;
     setSelectedProviderCode(provider.providerCode);
     setAuthModel(provider.authModels?.[0] ?? '');
     setCapabilities(commercialCapabilities(provider));
@@ -879,6 +882,7 @@ const styles = StyleSheet.create({
   button: { minHeight: 44, justifyContent: 'center', backgroundColor: '#2BF47A', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 },
   buttonSecondary: { backgroundColor: '#101416', borderWidth: 1, borderColor: '#292C31' },
   danger: { backgroundColor: '#7f1d1d' },
+  buttonTextOnDark: { color: '#ffffff' },
   buttonText: { color: '#04140b', fontWeight: '900', fontSize: 13, lineHeight: 17 },
   disabled: { opacity: 0.42 },
   connection: { backgroundColor: '#090C12', borderWidth: 1, borderColor: '#24262B', borderRadius: 11, padding: 10, marginTop: 7 },
