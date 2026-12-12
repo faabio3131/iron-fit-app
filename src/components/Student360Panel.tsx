@@ -100,7 +100,7 @@ export function Student360Panel({ students, canReadWorkouts, canReadAssessments 
     ]).then(([person, history, schedule, training, executions, access, debt, plans]) => {
       if (!current) return;
       setProfile(person);
-      setAssessments(Array.isArray(history) ? history : []);
+      setAssessments(canReadAssessments && Array.isArray(history) ? history : []);
       setBookings(Array.isArray(schedule) ? schedule : []);
       setWorkouts(Array.isArray(training) ? training : []);
       setWorkoutHistory(validWorkoutHistory(executions) ? executions : null);
@@ -109,11 +109,10 @@ export function Student360Panel({ students, canReadWorkouts, canReadAssessments 
       setSubscriptions(Array.isArray(plans) ? plans : []);
       setLoading(false);
     }).catch((reason: unknown) => {
-      if (current) { setError(reason instanceof Error ? reason.message : 'Falha ao consultar o aluno.'); setLoading(false); }
+      if (current) { if (!canReadAssessments) setAssessments([]); setError(reason instanceof Error ? reason.message : 'Falha ao consultar o aluno.'); setLoading(false); }
     });
     return () => { current = false; };
   }, [studentId, reloadId, canReadWorkouts, canReadAssessments, canReadAccess, canReadFinance]);
-  useEffect(() => { if (!canReadAssessments) setAssessments([]); }, [canReadAssessments]);
 
   function choose(id: string) {
     setStudentId(id); setProfile(null); setLoading(true); setError('');
