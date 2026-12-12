@@ -159,3 +159,50 @@ test('D-02 reception cannot navigate to health assessments', async () => {
     view.unmount();
   } finally { mockRole = 'OWNER'; }
 });
+
+
+test('APP-03 retries failed initial read without enabling unverified modules', async () => {
+  let failed = true;
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/product-entitlements/tenant/features' && failed) throw new Error('Conexão indisponível');
+    return payloadFor(path);
+  });
+  const view = render(<CommercialWebApp />);
+  await waitFor(() => expect(view.getByTestId('shell-retry')).toBeTruthy());
+  expect(view.queryByTestId('nav-students')).toBeNull();
+  failed = false;
+  fireEvent.press(view.getByTestId('shell-retry'));
+  await waitFor(() => expect(view.getByTestId('nav-students')).toBeTruthy());
+  expect(view.queryByTestId('shell-load-error')).toBeNull();
+  expect(mockApi.mock.calls.filter(([path]) => path === '/product-entitlements/tenant/features')).toHaveLength(2);
+});
+
+test('APP-03 successful student creation followed by failed readback only retries reads', async () => {
+  let writes = 0;
+  let failReadback = false;
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string, _token?: string, options?: {method?: string}) => {
+    if (path === '/students' && options?.method === 'POST') {
+      writes++;
+      failReadback = true;
+      return { id: 'created-student', name: 'Aluno Teste' };
+    }
+    if (path === '/product-entitlements/tenant/features' && failReadback) throw new Error('Falha de leitura');
+    return payloadFor(path);
+  });
+  const view = render(<CommercialWebApp />);
+  await waitFor(() => expect(view.getByTestId('nav-students')).toBeTruthy());
+  fireEvent.press(view.getByTestId('nav-students'));
+  await waitFor(() => expect(view.getByTestId('student-create')).toBeTruthy());
+  fireEvent.changeText(view.getByLabelText('Nome'), 'Aluno Teste');
+  fireEvent.changeText(view.getByLabelText('E-mail'), 'aluno@example.test');
+  fireEvent.press(view.getByTestId('student-create'));
+  await waitFor(() => expect(view.getByTestId('shell-refresh-notice')).toBeTruthy());
+  expect(writes).toBe(1);
+  failReadback = false;
+  fireEvent.press(view.getByTestId('shell-retry'));
+  await waitFor(() => expect(view.getByTestId('student-create')).toBeTruthy());
+  expect(writes).toBe(1);
+  expect(view.getByLabelText('Nome').props.value).toBe('');
+});
