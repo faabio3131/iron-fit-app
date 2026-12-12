@@ -61,3 +61,7 @@ Correção funcional, sem mudança visual ou novo contrato backend: requests aut
 
 ### Residual D-02 — 12/12/2026
 - Web/Mobile operacional usa CommercialWebApp: ocultar módulo de avaliações da recepção e evitar GET clínico em Student360; limpar avaliações na troca de aluno/revogação de leitura. Autoridade continua no backend D-02. Testes de navegação e consulta sem dados de saúde da recepção. Candidata independente sobre #176; CI/revisão antes de integrar.
+
+
+### Residual APP-03 — 12/12/2026
+- Recuperação do carregamento inicial fail-closed; erro de leitura do shell separado de falha da mutação, retry explícito somente de leitura após write confirmado, trava síncrona para evitar concorrência de mutações e epoch para descartar resposta obsoleta. Regressões reais de renderização/retry, inclusive POST de aluno bem-sucedido seguido de falha de readback. CI e auditoria independente pendentes; sem deploy ou mudança visual premium.

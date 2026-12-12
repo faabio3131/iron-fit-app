@@ -230,6 +230,8 @@ function TenantCommercialWebApp() {
   const permissions = useMemo<string[]>(() => Array.isArray(profile?.permissions) ? profile.permissions : [], [profile]);
   const [requestedModule, setActive] = useState<ModuleKey>('overview');
   const moduleEpoch = useRef(0);
+  const shellEpoch = useRef(0);
+  const mutationInFlight = useRef(false);
   const firstTrialRouteChecked = useRef(false);
   const [entitlements, setEntitlements] = useState<Entitlement[]>([]);
   const [subscription, setSubscription] = useState<any>(null);
@@ -245,6 +247,8 @@ function TenantCommercialWebApp() {
   const [panelRevision, setPanelRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [shellError, setShellError] = useState('');
+  const [refreshNotice, setRefreshNotice] = useState('');
   const [shellReady, setShellReady] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState('');
   const [selectedFinancialStudent, setSelectedFinancialStudent] = useState('');
@@ -283,9 +287,12 @@ function TenantCommercialWebApp() {
     blocked ? requestedModule : visible[0]?.key ?? 'security';
 
   const loadShell = useCallback(async () => {
+    const epoch = ++shellEpoch.current;
     moduleEpoch.current++;
     setShellReady(false);
+    setShellError('');
     setError('');
+    try {
     const [features, current, trialState, onboardingState, stepUpState] = await Promise.all([
       api('/product-entitlements/tenant/features'),
       api('/product-entitlements/tenant/current'),
@@ -295,12 +302,12 @@ function TenantCommercialWebApp() {
         ? api('/auth/step-up/status').catch(() => ({ active: false, expiresAt: null }))
         : Promise.resolve({ active: false, expiresAt: null }),
     ]);
+    if (epoch !== shellEpoch.current) return;
     setEntitlements(Array.isArray(features) ? features : []);
     setSubscription(current);
     setTrial(trialState);
     setOnboarding(onboardingState);
     if (!firstTrialRouteChecked.current) {
-      firstTrialRouteChecked.current = true;
       if (shouldGuideNewTrialOnboarding({
         activeTenantId, roles, subscriptionStatus: current?.status,
         trialStatus: trialState?.status, onboardingStatus: onboardingState?.status,
@@ -309,6 +316,7 @@ function TenantCommercialWebApp() {
         // The owner sees the existing canonical onboarding first. The gym
         // profile is read from their authenticated tenant, never from a URL.
         const gym = await api(`/gyms/${activeTenantId}`).catch(() => null);
+        if (epoch !== shellEpoch.current) return;
         if (typeof gym?.name === 'string' && typeof gym?.timezone === 'string') {
           setAcademy({ name: gym.name, timezone: gym.timezone });
         }
@@ -316,9 +324,18 @@ function TenantCommercialWebApp() {
         setActive((current) => (current === 'overview' ? 'onboarding' : current));
       }
     }
+    firstTrialRouteChecked.current = true;
     setAdminStepUpActive(stepUpState?.active === true);
     setAdminStepUpExpiresAt(stepUpState?.expiresAt ? String(stepUpState.expiresAt) : null);
+    setRefreshNotice('');
     setShellReady(true);
+    } catch (reason) {
+      if (epoch === shellEpoch.current) {
+        setShellError(message(reason));
+        setLoading(false);
+      }
+      throw reason;
+    }
   }, [activeTenantId, can, roles]);
 
   const loadModule = useCallback(async (key: ModuleKey) => {
@@ -363,7 +380,7 @@ function TenantCommercialWebApp() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadShell().catch((reason) => { setError(message(reason)); setLoading(false); });
+      void loadShell().catch(() => { /* loadShell records its own recovery error. */ });
     }, 0);
     return () => clearTimeout(timer);
   }, [loadShell]);
@@ -487,8 +504,21 @@ function TenantCommercialWebApp() {
   }
 
   async function mutate(operation: () => Promise<unknown>, reset?: () => void) {
-    setSaving(true); setError('');
-    try { await operation(); reset?.(); await loadShell(); if (active === 'schedule') setScheduleRefresh((current) => current + 1); } catch (reason) { setError(message(reason)); } finally { setSaving(false); }
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setSaving(true); setError(''); setRefreshNotice('');
+    try {
+      try { await operation(); } catch (reason) { setError(message(reason)); return; }
+      // The server already confirmed the mutation. A failed readback must not
+      // be presented as a failed write or invite repeating the operation.
+      try {
+        reset?.();
+        await loadShell();
+        if (active === 'schedule') setScheduleRefresh((current) => current + 1);
+      } catch {
+        setRefreshNotice('Operação concluída. Não repita a operação; tente atualizar os dados.');
+      }
+    } finally { mutationInFlight.current = false; setSaving(false); }
   }
 
   function overview() {
@@ -819,9 +849,9 @@ function TenantCommercialWebApp() {
   }
 
   const topBar = <View style={[styles.top, narrow && styles.topNarrow]}><IronBrand compact mobile={narrow} /><View style={[styles.actions, narrow && styles.actionsNarrow]}>{can('OWNER', 'MANAGER') ? <ManagerAlertBell onOpen={() => setActive('alerts')} /> : null}<Text numberOfLines={1} style={[styles.muted, narrow && styles.userNameNarrow]}>{profile?.name ?? profile?.email ?? 'Usuário'}</Text><Button testID="commercial-logout" secondary label="Sair" onPress={() => { void logout(); }} /></View></View>;
-  if (!shellReady) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={styles.contentInner}>{error ? <Text style={styles.error}>{error}</Text> : <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Validando assinatura, período gratuito e funcionalidades disponíveis…</Text></View>}</View></View>;
+  if (!shellReady) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={styles.contentInner}>{shellError ? <View style={styles.loading}>{refreshNotice ? <Text testID="shell-refresh-notice" style={styles.muted}>{refreshNotice}</Text> : null}<Text testID="shell-load-error" style={styles.error}>{shellError}</Text><Button secondary testID="shell-retry" label="Tentar novamente" disabled={saving} onPress={() => { void loadShell().catch(() => {}); }} /></View> : <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Validando assinatura, período gratuito e funcionalidades disponíveis…</Text></View>}</View></View>;
   if (blocked) return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.warning} testID="subscription-blocked"><Text style={styles.warningTitle}>Acesso comercial limitado</Text><Text style={styles.muted}>Seu acesso operacional está limitado. O período gratuito terminou ou a assinatura está inativa ou suspensa. As operações permanecem bloqueadas até a regularização. Assinatura IRON e Segurança continuam disponíveis para recuperação.</Text></View><Section title="Estado comercial"><Text style={styles.muted}>Avaliação: {trial?.status === 'EXPIRED' ? 'Expirada' : trial?.status === 'INACTIVE' ? 'Inativa' : trial?.status === 'TRIALING' ? 'Em andamento' : 'Situação não confirmada'}</Text><Text style={styles.muted}>Assinatura: {subscription?.status === 'SUSPENDED' ? 'Suspensa' : subscription?.status === 'CANCELED' ? 'Cancelada' : subscription?.status === 'ACTIVE' ? 'Ativa' : 'Situação não confirmada'}</Text></Section>{active === 'security' ? <AccountSecurityPanel /> : active === 'privacy' ? <PrivacyCenter canOperatePrivacy={can('SUPER_ADMIN')} /> : active === 'saasBilling' && can('SUPER_ADMIN', 'OWNER') ? (adminStepUpActive ? <SaasBillingPanel canPurchase={can('OWNER')} onCommercialStateChanged={loadShell} /> : adminGateView()) : <Section title="Recuperação de acesso" subtitle="Selecione Segurança, Privacidade ou Assinatura IRON nas áreas permitidas ao seu perfil."><Text style={styles.muted}>A operação da academia permanece bloqueada até o backend confirmar a situação comercial.</Text></Section>}</ScrollView></View></View>;
-  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>{MODULE_SUBTITLES[active] ?? 'Gestão operacional da academia'}</Text></View><Button secondary label="Atualizar" onPress={() => { setPanelRevision((value) => value + 1); void loadShell().catch((reason) => setError(message(reason))); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loadedModule !== active && !(isRestrictedAdminModule(active) && !adminStepUpActive) && !error ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : <View key={active + ':' + panelRevision}>{loadedModule === active || (isRestrictedAdminModule(active) && !adminStepUpActive) ? content() : null}</View>}</ScrollView></View></View>;
+  return <View style={styles.app} testID="commercial-web-app">{topBar}<View style={[styles.body, compact && styles.bodyCompact]}><ScrollView horizontal={compact} accessibilityLabel="Navegação dos módulos" accessibilityHint={compact ? 'Deslize horizontalmente para visualizar mais módulos' : undefined} style={[styles.nav, compact && styles.navCompact]} contentContainerStyle={compact ? styles.navHorizontal : undefined}>{navigation()}</ScrollView><ScrollView style={styles.content} contentContainerStyle={[styles.contentInner, compact && styles.contentInnerCompact]}><View style={styles.pageHead}><View><Text style={styles.title}>{modules.find((item) => item.key === active)?.label}</Text><Text style={styles.muted}>{MODULE_SUBTITLES[active] ?? 'Gestão operacional da academia'}</Text></View><Button secondary label="Atualizar" onPress={() => { setPanelRevision((value) => value + 1); void loadShell().catch(() => {}); }} /></View>{error ? <Text style={styles.error}>{error}</Text> : null}{loadedModule !== active && !(isRestrictedAdminModule(active) && !adminStepUpActive) && !error ? <View style={styles.loading}><ActivityIndicator color="#2BF47A" /><Text style={styles.muted}>Carregando dados canônicos…</Text></View> : <View key={active + ':' + panelRevision}>{loadedModule === active || (isRestrictedAdminModule(active) && !adminStepUpActive) ? content() : null}</View>}</ScrollView></View></View>;
 }
 
 const styles = StyleSheet.create({
