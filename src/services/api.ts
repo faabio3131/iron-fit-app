@@ -1,5 +1,5 @@
 import { API_URL } from '../config/env';
-import { AuthSession, clearSession, getSession, saveSession } from '../storage/token-storage';
+import { AuthSession, clearSession, getSession, getSessionGeneration, rotateSession } from '../storage/token-storage';
 
 export type ApiOptions = {
   method?: string;
@@ -9,7 +9,8 @@ export type ApiOptions = {
   retryOnUnauthorized?: boolean;
 };
 
-let refreshInFlight: Promise<AuthSession | null> | null = null;
+type RefreshFlight = { generation: number; promise: Promise<AuthSession | null> };
+let refreshInFlight: RefreshFlight | null = null;
 let sessionInvalidatedHandler: (() => void) | null = null;
 
 export function setSessionInvalidatedHandler(handler: (() => void) | null) {
@@ -37,18 +38,35 @@ function apiError(status: number, payload: any) {
   return error;
 }
 
-async function invalidateSession() {
-  await clearSession();
-  sessionInvalidatedHandler?.();
+function assertCurrentGeneration(generation: number) {
+  if (generation !== getSessionGeneration()) {
+    throw new Error('Sessão alterada durante a solicitação. Consulte novamente.');
+  }
 }
 
-async function refreshSession(): Promise<AuthSession | null> {
-  if (refreshInFlight) return refreshInFlight;
+async function invalidateSession(generation: number) {
+  if (generation !== getSessionGeneration()) return;
+  // clearSession fences requests synchronously; storage removal is ordered.
+  const cleanup = clearSession();
+  const clearedGeneration = getSessionGeneration();
+  try {
+    await cleanup;
+  } finally {
+    if (clearedGeneration === getSessionGeneration()) sessionInvalidatedHandler?.();
+  }
+}
 
-  refreshInFlight = (async () => {
-    const current = getSession();
-    if (!current?.refreshToken) return null;
+async function refreshSession(generation: number, attempted: AuthSession): Promise<AuthSession | null> {
+  if (generation !== getSessionGeneration()) return null;
+  const current = getSession();
+  if (!current?.refreshToken) return null;
+  // A 401 from an earlier access token may arrive after another request has
+  // already rotated it. Never replay the consumed refresh token.
+  if (current.refreshToken !== attempted.refreshToken) return current;
+  if (refreshInFlight?.generation === generation) return refreshInFlight.promise;
 
+  const promise = (async () => {
+    let issued: AuthSession | null = null;
     try {
       const response = await fetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
@@ -57,30 +75,33 @@ async function refreshSession(): Promise<AuthSession | null> {
       });
       const payload = await parseBody(response);
       if (!response.ok
-        || typeof payload?.access_token !== 'string'
-        || typeof payload?.refresh_token !== 'string') {
-        await invalidateSession();
+        || typeof payload?.access_token !== 'string' || !payload.access_token
+        || typeof payload?.refresh_token !== 'string' || !payload.refresh_token) {
+        await invalidateSession(generation);
         return null;
       }
-
-      const next = { accessToken: payload.access_token, refreshToken: payload.refresh_token };
-      await saveSession(next);
-      return next;
+      issued = { accessToken: payload.access_token, refreshToken: payload.refresh_token };
+      await rotateSession(generation, current.refreshToken, issued);
+      // If logout has already fenced this generation, only that logout may
+      // use the issued token for revocation. Requests recheck generation.
+      return issued;
     } catch {
-      await invalidateSession();
-      return null;
+      await invalidateSession(generation);
+      return issued;
     }
   })();
-
+  const flight = { generation, promise };
+  refreshInFlight = flight;
   try {
-    return await refreshInFlight;
+    return await promise;
   } finally {
-    refreshInFlight = null;
+    if (refreshInFlight === flight) refreshInFlight = null;
   }
 }
 
-async function request(path: string, options: ApiOptions, allowRefresh: boolean): Promise<any> {
+async function request(path: string, options: ApiOptions, allowRefresh: boolean, generation: number): Promise<any> {
   const auth = options.auth !== false;
+  if (auth) assertCurrentGeneration(generation);
   const current = getSession();
   const response = await fetch(`${API_URL}${path}`, {
     method: options.method,
@@ -91,30 +112,43 @@ async function request(path: string, options: ApiOptions, allowRefresh: boolean)
       ...(auth && current?.accessToken ? { Authorization: `Bearer ${current.accessToken}` } : {}),
     },
   });
+  if (auth) assertCurrentGeneration(generation);
 
   if (response.status === 401
     && auth
     && allowRefresh
     && options.retryOnUnauthorized !== false
     && current?.refreshToken) {
-    const refreshed = await refreshSession();
-    if (refreshed) return request(path, { ...options, retryOnUnauthorized: false }, false);
+    const refreshed = await refreshSession(generation, current);
+    assertCurrentGeneration(generation);
+    if (refreshed) return request(path, { ...options, retryOnUnauthorized: false }, false, generation);
   }
 
   const payload = await parseBody(response);
+  if (auth) assertCurrentGeneration(generation);
   if (!response.ok) throw apiError(response.status, payload);
   return payload;
 }
 
 export async function api(path: string, _legacyAccessToken?: string, options: ApiOptions = {}) {
-  return request(path, options, true);
+  return request(path, options, true, getSessionGeneration());
 }
 
 export async function logoutSession(): Promise<void> {
-  const current = getSession();
+  const generation = getSessionGeneration();
+  const previous = getSession();
+  const pendingRotation = refreshInFlight?.generation === generation ? refreshInFlight.promise : null;
   let failure: Error | null = null;
 
+  // Fence immediately. A concurrent refresh must not recreate the local
+  // identity, and a late logout must not erase a newer login.
+  const cleanup = invalidateSession(generation).catch((error: unknown) => {
+    failure = error instanceof Error ? error : new Error('Falha na limpeza da sessão.');
+  });
   try {
+    // The server intentionally rejects stale refresh-token revocation. When
+    // rotation was already in flight, revoke the latest issued token instead.
+    const current = (pendingRotation ? await pendingRotation : null) ?? previous;
     if (current?.refreshToken) {
       const response = await fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
@@ -126,8 +160,7 @@ export async function logoutSession(): Promise<void> {
   } catch (error: unknown) {
     failure = error instanceof Error ? error : new Error('Falha ao revogar a sessão no servidor.');
   } finally {
-    await invalidateSession();
+    await cleanup;
   }
-
   if (failure) throw failure;
 }

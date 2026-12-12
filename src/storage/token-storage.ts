@@ -9,6 +9,17 @@ export interface AuthSession {
 const SESSION_STORAGE_KEY = 'iron-fit.auth.session.v1';
 const LEGACY_SESSION_STORAGE_KEY = `iron${'cloud'}.auth.session.v1`;
 let currentSession: AuthSession | null = null;
+// Identity generation changes on login, restore or logout, NOT on ordinary
+// token rotation. All authenticated requests are fenced to this generation.
+let sessionGeneration = 0;
+let storageTail: Promise<void> = Promise.resolve();
+
+function orderedStorage<T>(operation: () => Promise<T>): Promise<T> {
+  const result = storageTail.then(operation);
+  // The next operation must run after completion, even after a failed write.
+  storageTail = result.then(() => undefined, () => undefined);
+  return result;
+}
 
 type BrowserSessionStorage = {
   getItem: (key: string) => string | null;
@@ -64,48 +75,99 @@ async function removeStoredSession(key: string): Promise<void> {
     webStorage.removeItem(key);
     return;
   }
-  await SecureStore.deleteItemAsync(key).catch(() => undefined);
+  await SecureStore.deleteItemAsync(key);
 }
 
 export function getSession(): AuthSession | null {
   return currentSession;
 }
 
-export async function restoreSession(): Promise<AuthSession | null> {
-  try {
-    const primary = await readStoredSession(SESSION_STORAGE_KEY);
-    if (primary) {
-      currentSession = primary;
-      return currentSession;
-    }
+export function getSessionGeneration(): number {
+  return sessionGeneration;
+}
 
-    const legacy = await readStoredSession(LEGACY_SESSION_STORAGE_KEY);
-    if (legacy) {
-      currentSession = legacy;
-      await persistStoredSession(SESSION_STORAGE_KEY, legacy);
-      await removeStoredSession(LEGACY_SESSION_STORAGE_KEY);
-      return currentSession;
-    }
-
-    await removeStoredSession(SESSION_STORAGE_KEY);
-    currentSession = null;
-    return null;
-  } catch {
-    currentSession = null;
-    return null;
+async function removeStoredSessions(): Promise<void> {
+  // Await BOTH deletions before letting a newer login persist its session.
+  const results = await Promise.allSettled([
+    removeStoredSession(SESSION_STORAGE_KEY),
+    removeStoredSession(LEGACY_SESSION_STORAGE_KEY),
+  ]);
+  if (results.some(result => result.status === 'rejected')) {
+    throw new Error('Não foi possível limpar o armazenamento da sessão.');
   }
+}
+
+export async function restoreSession(): Promise<AuthSession | null> {
+  const generation = sessionGeneration;
+  return orderedStorage(async () => {
+    if (generation !== sessionGeneration) return null;
+    if (currentSession) return currentSession;
+    try {
+      const primary = await readStoredSession(SESSION_STORAGE_KEY);
+      if (generation !== sessionGeneration) return null;
+      if (primary) {
+        sessionGeneration += 1;
+        currentSession = primary;
+        return currentSession;
+      }
+
+      const legacy = await readStoredSession(LEGACY_SESSION_STORAGE_KEY);
+      if (generation !== sessionGeneration) return null;
+      if (legacy) {
+        await persistStoredSession(SESSION_STORAGE_KEY, legacy);
+        await removeStoredSession(LEGACY_SESSION_STORAGE_KEY);
+        if (generation !== sessionGeneration) return null;
+        sessionGeneration += 1;
+        currentSession = legacy;
+        return currentSession;
+      }
+
+      await removeStoredSession(SESSION_STORAGE_KEY);
+      return null;
+    } catch {
+      if (generation === sessionGeneration) currentSession = null;
+      return null;
+    }
+  });
 }
 
 export async function saveSession(session: AuthSession): Promise<void> {
   if (!isSession(session)) throw new Error('Sessão de autenticação inválida.');
-  currentSession = { ...session };
-  await persistStoredSession(SESSION_STORAGE_KEY, currentSession);
+  const next = { ...session };
+  const generation = ++sessionGeneration;
+  currentSession = null;
+  await orderedStorage(async () => {
+    if (generation !== sessionGeneration) return;
+    try {
+      await persistStoredSession(SESSION_STORAGE_KEY, next);
+      await removeStoredSession(LEGACY_SESSION_STORAGE_KEY);
+    } catch (error) {
+      // Do not retain an older persisted identity after a failed new login.
+      await removeStoredSessions();
+      throw error;
+    }
+    if (generation === sessionGeneration) currentSession = next;
+  });
+}
+
+export async function rotateSession(
+  generation: number, previousRefreshToken: string, session: AuthSession,
+): Promise<boolean> {
+  if (!isSession(session)) throw new Error('Sessão de autenticação inválida.');
+  const next = { ...session };
+  return orderedStorage(async () => {
+    if (generation !== sessionGeneration ||
+        currentSession?.refreshToken !== previousRefreshToken) return false;
+    await persistStoredSession(SESSION_STORAGE_KEY, next);
+    if (generation !== sessionGeneration ||
+        currentSession?.refreshToken !== previousRefreshToken) return false;
+    currentSession = next;
+    return true;
+  });
 }
 
 export async function clearSession(): Promise<void> {
+  sessionGeneration += 1;
   currentSession = null;
-  await Promise.all([
-    removeStoredSession(SESSION_STORAGE_KEY),
-    removeStoredSession(LEGACY_SESSION_STORAGE_KEY),
-  ]);
+  await orderedStorage(removeStoredSessions);
 }

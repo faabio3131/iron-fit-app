@@ -74,6 +74,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   // A session boundary makes delayed /auth/me replies ineligible to restore old
   // roles or tenant after logout, invalidation or a different login.
   const profileRequestVersion = useRef(0);
+  const authIntentVersion = useRef(0);
 
   const clearAuthState = useCallback(() => {
     profileRequestVersion.current += 1;
@@ -90,6 +91,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!Array.isArray(authProfile?.roles) || authProfile.roles.length === 0) {
         throw new Error('O servidor não retornou um perfil de acesso válido.');
       }
+      if (requestVersion !== profileRequestVersion.current) return;
       let nextProfile = authProfile;
 
       if (hasStudentRole(authProfile)) {
@@ -136,13 +138,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let mounted = true;
+    const restoreIntent = authIntentVersion.current;
     setSessionInvalidatedHandler(() => {
       if (mounted) clearAuthState();
     });
 
     restoreSession()
       .then(async (restored) => {
-        if (!mounted || !restored) return;
+        if (!mounted || !restored || restoreIntent !== authIntentVersion.current) return;
         setSession(restored);
         await refreshProfile();
       })
@@ -155,6 +158,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     return () => {
       mounted = false;
+      authIntentVersion.current += 1;
+      profileRequestVersion.current += 1;
       setSessionInvalidatedHandler(null);
     };
   }, [clearAuthState, refreshProfile]);
@@ -169,6 +174,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     ): Promise<LoginResult> => {
       const normalizedEmail = email.trim();
       if (!normalizedEmail || !password) throw new Error('Informe email e senha.');
+      const intent = ++authIntentVersion.current;
 
       const data = await api('/auth/login', undefined, {
         method: 'POST',
@@ -184,6 +190,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
             : {}),
         }),
       });
+
+      if (intent !== authIntentVersion.current) throw new Error('Autenticação substituída.');
 
       if (data?.requires_tenant_selection === true) {
         const tenants = Array.isArray(data.tenants)
@@ -230,6 +238,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setProfile(null);
       setActiveTenantId(null);
       await saveSession(nextSession);
+      if (intent !== authIntentVersion.current) throw new Error('Autenticação substituída.');
       setSession(nextSession);
       setPendingTenantSelection(null);
       try {
@@ -263,15 +272,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const cancelTenantSelection = useCallback(() => {
+    authIntentVersion.current += 1;
     setPendingTenantSelection(null);
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await logoutSession();
-    } finally {
-      clearAuthState();
-    }
+    authIntentVersion.current += 1;
+    clearAuthState();
+    await logoutSession();
   }, [clearAuthState]);
 
   const value = useMemo<AuthContextValue>(
