@@ -57,3 +57,7 @@ NFCore #562 + backend #277: UI de proprietário com confirmação explícita de 
 
 ### Recertificação Q — isolamento da sessão (11/12/2026 BRT)
 Correção funcional, sem mudança visual ou novo contrato backend: requests autenticados vinculados à geração da sessão (login/restore/logout), refresh single-flight por geração e CAS de rotação, rejeição de respostas/retentativas da sessão anterior. Persistência SecureStore/sessionStorage serializada; logout fecha a autoridade local imediatamente e revoga o token mais recente de uma rotação já iniciada, sem apagar login posterior. AuthProvider descarta intenções de login/restore e perfis superados. Regressões comportamentais para atraso 200/401, refresh, logout, restore e persistência concorrente. Referência SDK 57 mantida; nenhuma atualização de dependência. CI e revisão independente obrigatórias antes do merge. CURRENT canônico backend #243.
+
+
+### Residual D-02 — 12/12/2026
+- Web/Mobile operacional usa CommercialWebApp: ocultar módulo de avaliações da recepção e evitar GET clínico em Student360; limpar avaliações na troca de aluno/revogação de leitura. Autoridade continua no backend D-02. Testes de navegação e consulta sem dados de saúde da recepção. Candidata independente sobre #176; CI/revisão antes de integrar.

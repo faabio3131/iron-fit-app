@@ -57,9 +57,10 @@ function Action({ label, onPress, testID, disabled }: { label: string; onPress: 
     style={[styles.action, disabled && styles.disabled]}><Text style={styles.actionLabel}>{label}</Text></TouchableOpacity>;
 }
 
-export function Student360Panel({ students, canReadWorkouts, canReadAccess, canReadFinance, canEditConsents }: {
+export function Student360Panel({ students, canReadWorkouts, canReadAssessments = canReadWorkouts, canReadAccess, canReadFinance, canEditConsents }: {
   students: StudentSummary[];
   canReadWorkouts: boolean;
+  canReadAssessments?: boolean; // Defaults to the existing clinical staff role set.
   canReadAccess: boolean;
   canReadFinance: boolean;
   canEditConsents: boolean;
@@ -89,7 +90,7 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
     // Refetch from canonical student-scoped endpoints after selection or consent change.
     Promise.all([
       api(`/students/${studentId}`),
-      api(`/students/${studentId}/assessments`),
+      canReadAssessments ? api(`/students/${studentId}/assessments`) : Promise.resolve([]),
       api(`/students/${studentId}/schedules`),
       canReadWorkouts ? api(`/students/${studentId}/workouts`) : Promise.resolve([]),
       canReadWorkouts ? api(`/students/${studentId}/workout-executions`).catch(() => null) : Promise.resolve(null),
@@ -111,11 +112,12 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
       if (current) { setError(reason instanceof Error ? reason.message : 'Falha ao consultar o aluno.'); setLoading(false); }
     });
     return () => { current = false; };
-  }, [studentId, reloadId, canReadWorkouts, canReadAccess, canReadFinance]);
+  }, [studentId, reloadId, canReadWorkouts, canReadAssessments, canReadAccess, canReadFinance]);
+  useEffect(() => { if (!canReadAssessments) setAssessments([]); }, [canReadAssessments]);
 
   function choose(id: string) {
     setStudentId(id); setProfile(null); setLoading(true); setError('');
-    setPendingConsent(null); setCharges([]); setSubscriptions([]); setWorkoutHistory(null);
+    setPendingConsent(null); setAssessments([]); setCharges([]); setSubscriptions([]); setWorkoutHistory(null);
   }
   function refresh() {
     setLoading(true); setError(''); setReloadId((v) => v + 1);
@@ -196,12 +198,12 @@ export function Student360Panel({ students, canReadWorkouts, canReadAccess, canR
             disabled={saving} onPress={() => setPendingConsent(key)} /> : null}
         </View>)}
       </Block>
-      <Block title="Avaliações e evolução">
+      {canReadAssessments ? <Block title="Avaliações e evolução">
         {assessments.length ? assessments.slice(0, 12).map((a) => <View key={a.id} style={styles.entry}>
           <Text style={styles.white}>{day(a.createdAt)}</Text>
           <Text style={styles.muted}>Peso: {a.weight ?? '—'} kg · IMC: {a.bmi ?? '—'} · Gordura: {a.bodyFatPercent ?? '—'}%</Text>
         </View>) : <Text style={styles.muted}>Sem avaliações registradas.</Text>}
-      </Block>
+      </Block> : null}
       {canReadWorkouts ? <Block title="Treinos do aluno">
         {workouts.length ? workouts.slice(0, 12).map((w) => <Text key={w.id} style={styles.white}>
           {w.goal ?? 'Treino'} · {status(w.status)} · {w.sessions?.length ?? 0} sessão(ões)

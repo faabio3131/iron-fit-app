@@ -145,3 +145,17 @@ test('entitlement refresh closes a now-unavailable module before loading again',
   await waitFor(() => expect(view.getByTestId('nav-overview').props.accessibilityState.selected).toBe(true));
   expect(mockApi.mock.calls.some(([path]) => path.startsWith('/equipments'))).toBe(false);
 });
+
+
+test('D-02 reception cannot navigate to health assessments', async () => {
+  mockRole = 'RECEPTION';
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string) => payloadFor(path));
+  try {
+    const view = render(<CommercialWebApp />);
+    await waitFor(() => expect(view.getByTestId('nav-students')).toBeTruthy());
+    expect(view.queryByTestId('nav-assessments')).toBeNull();
+    expect(mockApi.mock.calls.some(([path]) => String(path).includes('/assessments'))).toBe(false);
+    view.unmount();
+  } finally { mockRole = 'OWNER'; }
+});
