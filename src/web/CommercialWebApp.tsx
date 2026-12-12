@@ -226,8 +226,12 @@ function TenantCommercialWebApp() {
   const { width: viewportWidth } = useWindowDimensions();
   const compact = viewportWidth < 980;
   const narrow = viewportWidth < 560;
-  const roles = useMemo<string[]>(() => Array.isArray(profile?.roles) ? profile.roles : [], [profile]);
-  const permissions = useMemo<string[]>(() => Array.isArray(profile?.permissions) ? profile.permissions : [], [profile]);
+  // Identity payloads may be recreated on render. React to authority content,
+  // not the object reference, so a failed read does not trigger a request loop.
+  const rolesKey = JSON.stringify(Array.isArray(profile?.roles) ? profile.roles : []);
+  const permissionsKey = JSON.stringify(Array.isArray(profile?.permissions) ? profile.permissions : []);
+  const roles = useMemo<string[]>(() => JSON.parse(rolesKey), [rolesKey]);
+  const permissions = useMemo<string[]>(() => JSON.parse(permissionsKey), [permissionsKey]);
   const [requestedModule, setActive] = useState<ModuleKey>('overview');
   const moduleEpoch = useRef(0);
   const shellEpoch = useRef(0);
