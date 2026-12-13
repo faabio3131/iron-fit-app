@@ -68,3 +68,6 @@ Correção funcional, sem mudança visual ou novo contrato backend: requests aut
 
 ### 13/12/2026 — ARQ-01 delta comunicação (Draft)
 - COM1 passa a montar CommunicationCenter no shell real. Preservados escopo, ausência de leitura administrativa de integração, opt-in de automações, confirmação explícita, reconsulta de matrícula/consentimento antes de POST, trava síncrona, fail-closed em erro de leitura, retry somente leitura e preservação de write confirmado. Regressões de montagem por perfil e bloqueio em falha. Agenda, acessos e financeiro ainda não montados; não declarar ARQ-01 encerrado. D-03 consumidor e revisão visual/CI pendentes; sem deploy.
+
+### 13/12/2026 — D-03 consumo transversal Web/mobile
+O cliente HTTP compartilhado agora percorre páginas de alunos, cobranças e assinaturas, preservando filtros, geração de sessão, arrays existentes e mutações. Limites explícitos, validação de IDs/cursor, sem retorno parcial ou truncamento silencioso; compatibilidade de rollout apenas na primeira resposta legada. Consumidor que solicita limit/cursor explicitamente conserva seu contrato. Testes de transporte escritos. Sem cache global, merge ou deploy; CI e interoperabilidade com Backend #345/#348 obrigatórias. Limite cliente de 10.000 registros exige evolução de navegação/filtros para volume maior; não promete lista ilimitada.

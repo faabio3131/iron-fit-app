@@ -130,8 +130,82 @@ async function request(path: string, options: ApiOptions, allowRefresh: boolean,
   return payload;
 }
 
+const PAGINATED_COLLECTIONS = new Set(['/students', '/financial/charges', '/financial/subscriptions']);
+const COLLECTION_PAGE_SIZE = 100;
+const COLLECTION_MAX_PAGES = 100;
+const COLLECTION_MAX_ROWS = 10_000;
+
+function collectionQuery(path: string, options: ApiOptions): string | null {
+  if ((options.method ?? 'GET').toUpperCase() !== 'GET' || options.auth === false || options.body !== undefined) return null;
+  const question = path.indexOf('?');
+  const pathname = question < 0 ? path : path.slice(0, question);
+  if (!PAGINATED_COLLECTIONS.has(pathname) || path.includes('#')) return null;
+  const query = new URLSearchParams(question < 0 ? '' : path.slice(question + 1));
+  // Explicit page consumers own their cursor; do not alter their contract.
+  if (query.has('limit') || query.has('cursor')) return null;
+  query.set('limit', String(COLLECTION_PAGE_SIZE));
+  return pathname + '?' + query.toString();
+}
+
+/**
+ * Compatibility for the existing Web/mobile array consumers, not a global
+ * cache. Every server query is bounded and carries the original filters.
+ * Preserve the same identity generation for the ENTIRE traversal. An
+ * incomplete or invalid traversal never becomes an apparently empty list.
+ */
+async function readCollection(path: string, options: ApiOptions, generation: number): Promise<any[]> {
+  const rows: any[] = [];
+  const seen = new Set<string>();
+  const cursors = new Set<string>();
+  let cursor: string | null = null;
+  for (let pageIndex = 0; pageIndex < COLLECTION_MAX_PAGES; pageIndex++) {
+    assertCurrentGeneration(generation);
+    const payload: unknown = await request(
+      path + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor)),
+      options, true, generation,
+    );
+    assertCurrentGeneration(generation);
+    // Rollout compatibility: an old server may ignore limit and cursor.
+    // Accept only its complete first array response, not a midstream downgrade.
+    if (Array.isArray(payload)) {
+      if (pageIndex !== 0 || payload.length > COLLECTION_MAX_ROWS) {
+        throw new Error('Lista incompleta ou acima do limite seguro. Refine a consulta.');
+      }
+      return payload;
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('Resposta de paginação inválida.');
+    }
+    const page = payload as { items?: unknown; nextCursor?: unknown };
+    const next = page.nextCursor;
+    if (!Array.isArray(page.items) || page.items.length > COLLECTION_PAGE_SIZE ||
+        !(next === null || typeof next === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(next)) ||
+        (next !== null && page.items.length !== COLLECTION_PAGE_SIZE)) {
+      throw new Error('Resposta de paginação inválida.');
+    }
+    for (const row of page.items) {
+      if (!row || typeof row !== 'object' || Array.isArray(row) ||
+          typeof row.id !== 'string' || !row.id || seen.has(row.id)) {
+        throw new Error('Registros de paginação inconsistentes. Atualize a consulta.');
+      }
+      seen.add(row.id);
+      rows.push(row);
+    }
+    if (rows.length > COLLECTION_MAX_ROWS) throw new Error('Lista acima do limite seguro. Refine a consulta.');
+    if (next === null) return rows;
+    if (cursors.has(next)) throw new Error('Cursor de paginação repetido. Atualize a consulta.');
+    cursors.add(next);
+    cursor = next;
+  }
+  throw new Error('Lista acima do limite seguro. Refine a consulta.');
+}
+
 export async function api(path: string, _legacyAccessToken?: string, options: ApiOptions = {}) {
-  return request(path, options, true, getSessionGeneration());
+  const generation = getSessionGeneration();
+  const paginated = collectionQuery(path, options);
+  return paginated === null
+    ? request(path, options, true, generation)
+    : readCollection(paginated, options, generation);
 }
 
 export async function logoutSession(): Promise<void> {
