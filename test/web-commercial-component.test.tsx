@@ -221,3 +221,35 @@ test('ARQ-01 communication route mounts real workspace for RECEPTION without adm
     expect(mockApi.mock.calls.map(([path]) => path)).not.toContain('/communication/automations');
   } finally { view.unmount(); mockRole = 'OWNER'; }
 });
+
+test('ARQ-01 real route mounts schedule and access workspaces for RECEPTION without device administration',async()=>{
+  mockRole='RECEPTION';mockApi.mockReset();mockApi.mockImplementation(async(path:string)=>payloadFor(path));
+  const view=render(<CommercialWebApp />);
+  try{
+    await waitFor(()=>expect(view.getByTestId('nav-schedule')).toBeTruthy());
+    fireEvent.press(view.getByTestId('nav-schedule'));
+    await waitFor(()=>expect(view.getByTestId('schedule-workspace')).toBeTruthy());
+    expect(view.getByTestId('schedule-management-panel')).toBeTruthy();
+    expect(view.queryByTestId('schedule-create-slot')).toBeNull();
+    fireEvent.press(view.getByTestId('nav-access'));
+    await waitFor(()=>expect(view.getByTestId('access-center-workspace')).toBeTruthy());
+    expect(view.queryByText('Dispositivos de acesso')).toBeNull();
+    expect(mockApi.mock.calls.some(([path])=>path==='/access/devices')).toBe(false);
+    expect(view.queryByTestId('nav-financial')).toBeNull();
+  }finally{view.unmount();mockRole='OWNER';}
+});
+test('ARQ-01 finance workspace mounts after step-up and reads canonical history/plans',async()=>{
+  mockRole='OWNER';mockApi.mockReset();mockApi.mockImplementation(async(path:string)=>{
+    if(path==='/auth/step-up/status')return {active:true,expiresAt:new Date(Date.now()+900000).toISOString()};
+    return payloadFor(path);
+  });
+  const view=render(<CommercialWebApp />);
+  try{
+    await waitFor(()=>expect(view.getByTestId('nav-financial')).toBeTruthy());
+    fireEvent.press(view.getByTestId('nav-financial'));
+    await waitFor(()=>expect(view.getByTestId('financial-workspace')).toBeTruthy());
+    expect(mockApi).toHaveBeenCalledWith('/financial/subscriptions');
+    expect(mockApi).toHaveBeenCalledWith('/financial/transactions');
+    expect(view.queryByTestId('saas-billing-panel')).toBeNull();
+  }finally{view.unmount();}
+});

@@ -1,4 +1,4 @@
-import { ReceptionDesk, ReceptionDeskAdmin } from './ReceptionDesk';
+import { ReceptionDesk } from './ReceptionDesk';
 import { StudentAccessInviteCard } from '../components/StudentAccessInviteCard';
 import { levelLabel, repsLabel } from '../utils/labels';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,13 +16,8 @@ import { EquipmentIntelligencePanel } from '../components/EquipmentIntelligenceP
 import { ExercisesLibraryPanel } from '../components/ExercisesLibraryPanel';
 import { TeamManagementPanel } from '../components/TeamManagementPanel';
 import { WorkoutComposer } from '../components/WorkoutComposer';
-import { ScheduleCalendarPanel } from '../components/ScheduleCalendarPanel';
-import { ScheduleManagementPanel } from '../components/ScheduleManagementPanel';
-import { AccessCenterPanel } from '../components/AccessCenterPanel';
 import { OperationsCockpitPanel, type CockpitShortcut } from '../components/OperationsCockpitPanel';
 import { OnboardingWorkspace } from '../components/OnboardingWorkspace';
-import { AcademyChargesPanel } from '../components/AcademyChargesPanel';
-import { AcademyFinanceOverview } from '../components/AcademyFinanceOverview';
 import { PrivacyCenter } from './PrivacyCenter';
 import { IronIntelligencePanel } from '../components/IronIntelligencePanel';
 import { AggregatorHubPanel } from '../components/AggregatorHubPanel';
@@ -36,7 +31,6 @@ import { EntitlementsWorkspace } from './EntitlementsWorkspace';
 import { FiscalCenter } from './FiscalCenter';
 import { useAuth } from '../context/AuthContext';
 import { shouldGuideNewTrialOnboarding } from './trial-onboarding-entry';
-import { brlFromMinor, brlToMinor, positiveBrlToMinor } from '../utils/academy-money';
 import { api } from '../services/api';
 import { ManagerAlertBell, ManagerAlertsPanel } from '../components/ManagerAlertsPanel';
 import { PlatformAdminWorkspace } from './PlatformAdminWorkspace';
@@ -87,12 +81,6 @@ function list(value: any): any[] {
   if (Array.isArray(value)) return value;
   for (const key of ['items', 'data', 'results', 'students', 'users', 'charges', 'events']) if (Array.isArray(value?.[key])) return value[key];
   return [];
-}
-function financialDateIso(value: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return null;
-  const candidate = value.trim() + 'T00:00:00.000Z';
-  const parsed = new Date(candidate);
-  return Number.isNaN(parsed.getTime()) || parsed.toISOString() !== candidate ? null : candidate;
 }
 function message(error: unknown) {
   if (error instanceof Error) {
@@ -194,14 +182,6 @@ const MODULE_SUBTITLES: Partial<Record<ModuleKey, string>> = {
   integrations: 'Conexões com serviços externos',
   creator: 'Conteúdos da rede de criadores',
 };
-const ACCOUNT_TYPES = [
-  { id: 'CASH', name: 'Caixa (dinheiro)' },
-  { id: 'BANK', name: 'Conta bancária' },
-  { id: 'DIGITAL', name: 'Carteira digital / maquininha' },
-];
-function accountTypeLabel(type?: string | null) {
-  return ACCOUNT_TYPES.find((option) => option.id === type)?.name ?? (type ? type : 'Tipo não informado');
-}
 function Chips({ rows, selected, onSelect }: { rows: any[]; selected: string; onSelect: (id: string) => void }) {
   return <View style={styles.chips}>{rows.map((row) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: selected === row.id }} key={row.id} style={[styles.chip, selected === row.id && styles.chipActive]} onPress={() => onSelect(row.id)}><Text style={[styles.chipText, selected === row.id && styles.chipTextActive]}>{row.name ?? row.user?.name ?? row.id}</Text></TouchableOpacity>)}</View>;
 }
@@ -254,20 +234,13 @@ function TenantCommercialWebApp() {
   const [refreshNotice, setRefreshNotice] = useState('');
   const [shellReady, setShellReady] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState('');
-  const [selectedFinancialStudent, setSelectedFinancialStudent] = useState('');
-  const [selectedAccount, setSelectedAccount] = useState('');
   const [student, setStudent] = useState({ name: '', email: '', phone: '', cpf: '', birthDate: '', photoUrl: '' });
   const [lastStudentInvite, setLastStudentInvite] = useState<any>(null);
   const [selectedCatalogEquipment, setSelectedCatalogEquipment] = useState('');
   const [exercise, setExercise] = useState({ name: '', muscleGroup: '', level: '' });
   const [assessment, setAssessment] = useState({ weight: '', height: '', bodyFatPercent: '', notes: '' });
-  const [account, setAccount] = useState({ name: '', type: 'CASH', initialBalance: '0' });
-  const [studentPlan, setStudentPlan] = useState({ planName: '', amount: '', nextBillingAt: '' });
-  const [charge, setCharge] = useState({ amount: '', dueDate: '', paymentMethod: '' });
   const [academy, setAcademy] = useState({ name: '', timezone: 'America/Sao_Paulo' });
   const [reviewWorkoutId, setReviewWorkoutId] = useState<string | null>(null);
-  const [bookingDate, setBookingDate] = useState('');
-  const [scheduleRefresh, setScheduleRefresh] = useState(0);
   const [adminStepUpActive, setAdminStepUpActive] = useState(false);
   const [adminStepUpExpiresAt, setAdminStepUpExpiresAt] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState('');
@@ -372,7 +345,11 @@ function TenantCommercialWebApp() {
       if (key === 'schedule') { [next.slots, next.students] = await Promise.all([api('/schedule-slots'), api('/students')]); }
       if (key === 'access') { [next.events, next.students, next.credentials, next.devices, next.physicalAttempts] = await Promise.all([api('/access/events'), api('/students'), api('/access/credentials'), can('SUPER_ADMIN', 'OWNER', 'MANAGER') ? api('/access/devices') : Promise.resolve([]), api('/access/hardware/attempts')]); }
       if (key === 'reception') next.students = await api('/students');
-      if (key === 'financial') { [next.accounts, next.charges, next.students] = await Promise.all([api('/financial/accounts'), api('/financial/charges'), api('/students')]); }
+      if (key === 'financial') {
+        const reads = await Promise.all([api('/financial/accounts'), api('/financial/charges'), api('/students'), api('/financial/subscriptions'), api('/financial/transactions')]);
+        if (!reads.every(Array.isArray)) throw new Error('Resposta financeira inválida. Atualize a consulta.');
+        [next.accounts, next.charges, next.students, next.subscriptions, next.transactions] = reads;
+      }
       if (key === 'entitlements') { [next.features, next.configurations] = await Promise.all([api('/product-entitlements/tenant/features'), api('/product-entitlements/tenant/configurations')]); next.subscription = subscription; }
       if (key === 'creator') { [next.items, next.overview, next.analytics] = await Promise.all([api('/creator-network/content/tenant/items'), api('/creator-network/operations/tenant/overview'), api('/creator-network/operations/tenant/analytics?days=30')]); }
       if (epoch === moduleEpoch.current) { setData(next); setLoadedModule(key); }
@@ -517,7 +494,6 @@ function TenantCommercialWebApp() {
       try {
         reset?.();
         await loadShell();
-        if (active === 'schedule') setScheduleRefresh((current) => current + 1);
       } catch {
         setRefreshNotice('Operação concluída. Não repita a operação; tente atualizar os dados.');
       }
@@ -665,24 +641,15 @@ function TenantCommercialWebApp() {
       onUpdated={() => loadModule('intelligence')} />;
   }
   function scheduleView() {
-    const students = list(data.students);
-    const slots = list(data.slots);
-    return <>
-      <ScheduleCalendarPanel key={'ScheduleCalendarPanel:' + (activeTenantId ?? 'sem-academia')} slots={slots}
-        canCheckIn={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')}
-        onDateSelected={setBookingDate} refreshToken={scheduleRefresh} />
-      {can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION') ?
-        <ScheduleManagementPanel key={'ScheduleManagementPanel:' + (activeTenantId ?? 'sem-academia')}
-          students={students} slots={slots} bookingDate={bookingDate} onDateChange={setBookingDate}
-          canManageSlots={can('SUPER_ADMIN', 'OWNER', 'MANAGER')}
-          onUpdated={async () => {
-            await loadModule('schedule');
-            setScheduleRefresh((current) => current + 1);
-          }} /> : null}
-    </>;
+    return <ScheduleWorkspace key={'ScheduleWorkspace:' + (activeTenantId ?? 'sem-academia')}
+      students={list(data.students)} slots={list(data.slots)}
+      canCheckIn={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')}
+      canManageBookings={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')}
+      canManageSlots={can('SUPER_ADMIN', 'OWNER', 'MANAGER')}
+      onUpdated={() => loadModule('schedule')} />;
   }
   function accessView() {
-    return <AccessCenterPanel key={'AccessCenterPanel:' + (activeTenantId ?? 'sem-academia')}
+    return <AccessCenterWorkspace key={'AccessCenterWorkspace:' + (activeTenantId ?? 'sem-academia')}
       students={list(data.students)}
       credentials={list(data.credentials)}
       events={list(data.events)}
@@ -695,111 +662,10 @@ function TenantCommercialWebApp() {
     />;
   }
   function financialView() {
-    const students = list(data.students);
-    const accounts = list(data.accounts);
-    const charges = list(data.charges);
-    // The IRON finance API stores integer minor units (centavos). The user
-    // enters reais; only the exact parser result is submitted to the backend.
-    const initialMinor = brlToMinor(account.initialBalance);
-    const subscriptionMinor = positiveBrlToMinor(studentPlan.amount);
-    const chargeMinor = positiveBrlToMinor(charge.amount);
-    const subscriptionDate = studentPlan.nextBillingAt.trim()
-      ? financialDateIso(studentPlan.nextBillingAt) : undefined;
-    const dueDate = financialDateIso(charge.dueDate);
-    const accountValid = !!account.name.trim() && initialMinor !== null;
-    const subscriptionValid = !!selectedFinancialStudent && !!studentPlan.planName.trim() &&
-      subscriptionMinor !== null && (!studentPlan.nextBillingAt.trim() || !!subscriptionDate);
-    const chargeValid = !!selectedFinancialStudent && chargeMinor !== null && !!dueDate;
-    return <>
-      <AcademyFinanceOverview charges={charges} accounts={accounts} />
-      {can('OWNER') ? <ReceptionDeskAdmin key={'ReceptionDeskAdmin:' + (activeTenantId ?? 'sem-academia')} accounts={accounts} /> : null}
-      <Section title="Contas financeiras" subtitle="Caixa e contas pertencem somente à academia; cobrança da FM Tecnologia é gerida no FM Command.">
-        <View style={styles.form}>
-          <Field testID="finance-account-name" label="Nome da conta" value={account.name}
-            onChangeText={(name) => setAccount((current) => ({ ...current, name }))} />
-          <View><Text style={styles.label}>Tipo de conta</Text>
-            <Chips rows={ACCOUNT_TYPES} selected={account.type} onSelect={(type) => setAccount((current) => ({ ...current, type }))} /></View>
-          <Field testID="finance-account-balance" label="Saldo inicial (R$)" value={account.initialBalance}
-            onChangeText={(initialBalance) => setAccount((current) => ({ ...current, initialBalance }))} />
-        </View>
-        {initialMinor === null ? <Text testID="finance-account-invalid" style={styles.error}>Informe o saldo inicial em reais (ex.: 0 ou 100,00), sem valor negativo.</Text> : null}
-        <Button testID="finance-create-account" label="Criar conta" disabled={saving || !accountValid}
-          onPress={() => {
-            if (initialMinor === null) return;
-            void mutate(() => api('/financial/accounts', undefined, {
-              method: 'POST',
-              body: JSON.stringify({ name: account.name.trim(), type: account.type.trim(), initialBalance: initialMinor }),
-            }), () => setAccount({ name: '', type: 'CASH', initialBalance: '0' }));
-          }} />
-        {accounts.length ? accounts.map((item: any) => <View key={item.id} style={styles.row}>
-          <Text style={styles.rowTitle}>{item.name ?? 'Conta financeira'}</Text>
-          <Text style={styles.muted}>{accountTypeLabel(item.type)} · Saldo inicial: {brlFromMinor(item.initialBalance)} · {item.active === false ? 'Inativa' : 'Ativa'}</Text>
-        </View>) : <Text style={styles.muted}>Nenhuma conta cadastrada.</Text>}
-        <Text style={styles.label}>Conta para registrar recebimentos</Text>
-        <Chips rows={accounts.filter((item: any) => item.active !== false)} selected={selectedAccount} onSelect={setSelectedAccount} />
-      </Section>
-      <Section title="Assinatura e cobranças do aluno"
-        subtitle="Academia → aluno. Informe valores em reais; o IRON registra os centavos exatos. Não é a assinatura SaaS da FM.">
-        <Text style={styles.label}>Aluno</Text>
-        <Chips rows={students} selected={selectedFinancialStudent} onSelect={setSelectedFinancialStudent} />
-        <View style={styles.form}>
-          <Field testID="finance-plan-name" label="Nome do plano" value={studentPlan.planName}
-            onChangeText={(planName) => setStudentPlan((v) => ({ ...v, planName }))} />
-          <Field testID="finance-subscription-amount" label="Mensalidade ou valor do plano (R$)" value={studentPlan.amount}
-            onChangeText={(amount) => setStudentPlan((v) => ({ ...v, amount }))} />
-          <Field testID="finance-subscription-date" label="Próxima cobrança (AAAA-MM-DD, opcional)" value={studentPlan.nextBillingAt}
-            onChangeText={(nextBillingAt) => setStudentPlan((v) => ({ ...v, nextBillingAt }))} />
-        </View>
-        {studentPlan.amount.trim() && subscriptionMinor === null ?
-          <Text testID="finance-subscription-invalid" style={styles.error}>Informe um valor positivo em reais, por exemplo 149,90.</Text> : null}
-        {studentPlan.nextBillingAt.trim() && !subscriptionDate ?
-          <Text testID="finance-subscription-date-invalid" style={styles.error}>Informe uma data real no formato AAAA-MM-DD.</Text> : null}
-        <Button testID="finance-create-subscription" label="Criar assinatura do aluno"
-          disabled={saving || !subscriptionValid}
-          onPress={() => {
-            if (!subscriptionValid || subscriptionMinor === null) return;
-            void mutate(() => api('/financial/subscriptions', undefined, {
-              method: 'POST',
-              body: JSON.stringify({
-                studentId: selectedFinancialStudent, planName: studentPlan.planName.trim(),
-                amount: subscriptionMinor, ...(subscriptionDate ? { nextBillingAt: subscriptionDate } : {}),
-              }),
-            }));
-          }} />
-        <View style={styles.form}>
-          <Field testID="finance-charge-amount" label="Valor da cobrança (R$)" value={charge.amount}
-            onChangeText={(amount) => setCharge((v) => ({ ...v, amount }))} />
-          <Field testID="finance-charge-due" label="Vencimento (AAAA-MM-DD)" value={charge.dueDate}
-            onChangeText={(dueDateInput) => setCharge((v) => ({ ...v, dueDate: dueDateInput }))} />
-          <Field label="Meio previsto (opcional)" value={charge.paymentMethod}
-            onChangeText={(paymentMethod) => setCharge((v) => ({ ...v, paymentMethod }))} />
-        </View>
-        {charge.amount.trim() && chargeMinor === null ?
-          <Text testID="finance-charge-invalid" style={styles.error}>Informe o valor positivo em reais (ex.: 99,90).</Text> : null}
-        {charge.dueDate.trim() && !dueDate ?
-          <Text testID="finance-charge-date-invalid" style={styles.error}>Vencimento inválido. Utilize AAAA-MM-DD.</Text> : null}
-        <Button testID="finance-create-charge" secondary label="Criar cobrança"
-          disabled={saving || !chargeValid}
-          onPress={() => {
-            if (!chargeValid || chargeMinor === null || !dueDate) return;
-            void mutate(() => api('/financial/charges', undefined, {
-              method: 'POST',
-              body: JSON.stringify({
-                studentId: selectedFinancialStudent, amount: chargeMinor, dueDate,
-                ...(charge.paymentMethod.trim() ? { paymentMethod: charge.paymentMethod.trim() } : {}),
-              }),
-            }));
-          }} />
-      </Section>
-      <AcademyChargesPanel key={'AcademyChargesPanel:' + (activeTenantId ?? 'sem-academia')} charges={charges} accounts={accounts} selectedAccountId={selectedAccount}
-        onUpdated={() => { void loadModule('financial'); }}
-        saving={saving}
-        onPay={(chargeId, accountId, paymentMethod) => {
-          void mutate(() => api('/financial/charges/' + encodeURIComponent(chargeId) + '/pay', undefined, {
-            method: 'PATCH', body: JSON.stringify({ accountId, paymentMethod }),
-          }));
-        }} />
-    </>;
+    return <FinancialWorkspace key={'FinancialWorkspace:' + (activeTenantId ?? 'sem-academia')}
+      students={list(data.students)} accounts={list(data.accounts)} charges={list(data.charges)}
+      subscriptions={list(data.subscriptions)} transactions={list(data.transactions)}
+      saving={saving} canManageReception={can('OWNER')} mutate={mutate} onUpdated={() => loadModule('financial')} />;
   }
   function entitlementsView() {
     return <EntitlementsWorkspace

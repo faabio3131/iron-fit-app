@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { GlowCard } from './GlowCard';
 import { IronOccupancyHeatmap, type OccupancyCell } from './charts';
@@ -83,6 +83,7 @@ export function ScheduleCalendarPanel({ slots, canCheckIn, onDateSelected, refre
   const [selectedDate, setSelectedDate] = useState(initialDate ?? localToday);
   const [mode, setMode] = useState<'day' | 'week'>('week');
   const [status, setStatus] = useState('ALL');
+  const [studentSearch, setStudentSearch] = useState('');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -123,7 +124,8 @@ export function ScheduleCalendarPanel({ slots, canCheckIn, onDateSelected, refre
   const visibleBookings = bookings.filter((booking) =>
     typeof booking.date === 'string' &&
     booking.date.slice(0, 10) >= weekStart && booking.date.slice(0, 10) <= weekEnd &&
-    (status === 'ALL' || booking.status === status));
+    (status === 'ALL' || booking.status === status) &&
+    (booking.student?.user?.name ?? '').toLocaleLowerCase('pt-BR').includes(studentSearch.trim().toLocaleLowerCase('pt-BR')));
   const dayBookings = (day: string) => visibleBookings
     .filter((booking) => booking.date.slice(0, 10) === day)
     .sort((left, right) => (left.slot?.startTime ?? '').localeCompare(right.slot?.startTime ?? ''));
@@ -198,7 +200,10 @@ export function ScheduleCalendarPanel({ slots, canCheckIn, onDateSelected, refre
       <Action label="Todos" selected={status === 'ALL'} onPress={() => setStatus('ALL')} />
       <Action label="Agendados" selected={status === 'SCHEDULED'} onPress={() => setStatus('SCHEDULED')} />
       <Action label="Check-ins" selected={status === 'CHECKED_IN'} onPress={() => setStatus('CHECKED_IN')} />
+      <Action label="Faltas" selected={status === 'NO_SHOW'} onPress={() => setStatus('NO_SHOW')} />
+      <Action label="Cancelados" selected={status === 'CANCELED'} onPress={() => setStatus('CANCELED')} />
     </View>
+    <TextInput testID="agenda-student-search" accessibilityLabel="Buscar aluno na agenda" placeholder="Buscar aluno na agenda" placeholderTextColor="#94a3b8" value={studentSearch} onChangeText={setStudentSearch} style={styles.search} />
     {actionError ? <Text testID="agenda-action-error" style={styles.error}>{actionError}</Text> : null}
     <View style={styles.weekGrid}>{days.map((day) => <TouchableOpacity key={day} accessibilityRole="button"
       accessibilityState={{ selected: selectedDate === day }} testID={'agenda-day-' + day}
@@ -231,7 +236,8 @@ const styles = StyleSheet.create({
   heading: { fontSize: 18, fontWeight: '800', color: '#F1F5F9' },
   muted: { color: '#a8b8ce', fontSize: 12, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  action: { backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, alignSelf: 'flex-start' },
+  search: { minHeight: 44, minWidth: 0, color: '#f1f5f9', borderWidth: 1, borderColor: '#293347', padding: 10, borderRadius: 8 },
+  action: { minHeight: 44, justifyContent: 'center', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, alignSelf: 'flex-start' },
   actionText: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
   selected: { borderColor: '#2BF47A', backgroundColor: 'rgba(43, 244, 122, 0.12)' },
   selectedText: { color: '#2BF47A' },
@@ -246,7 +252,7 @@ const styles = StyleSheet.create({
   loading: { padding: 22, alignItems: 'center', gap: 8 },
   errorBox: { gap: 8, padding: 12, borderRadius: 9, backgroundColor: '#301215' },
   error: { color: '#fca5a5', fontSize: 12 },
-  dayContent: { gap: 8, paddingTop: 8 },
+  dayContent: { width: '100%', minWidth: 0, gap: 8, paddingTop: 8 },
   dayTitle: { fontSize: 14, fontWeight: '800', color: '#d9e7f7' },
   weekDay: { borderTopWidth: 1, borderTopColor: 'rgba(148, 163, 184, 0.14)', paddingTop: 12, gap: 5 },
   booking: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', backgroundColor: '#121826', borderRadius: 10, padding: 11, gap: 10 },
