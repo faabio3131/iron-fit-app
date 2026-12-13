@@ -64,3 +64,17 @@ test('verification requires canonical verified=true, never merely HTTP success',
   await waitFor(() => expect(view.getByText('O servidor não confirmou a verificação do provedor.')).toBeTruthy());
   expect(view.queryByText('Conexão validada pelo provedor.')).toBeNull();
 });
+
+test('canonical tenant catalog keeps generic Google OAuth outside the commercial surface', async () => {
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/integrations/providers') return { environment: 'HOMOLOG', providers: [
+      provider, { ...provider, providerCode: 'google', capabilities: ['google.oauth'], authModels: ['OAUTH2'], supportsOAuth: true },
+    ] };
+    if (path === '/integrations/connections') return [];
+    throw new Error('Unexpected API');
+  });
+  const view = render(<IntegrationCredentialsPanel canStartOAuth />);
+  await waitFor(() => expect(view.getByTestId('integration-provider-fixture')).toBeTruthy());
+  expect(view.queryByTestId('integration-provider-google')).toBeNull();
+  expect(view.queryByTestId('integration-oauth-start')).toBeNull();
+});

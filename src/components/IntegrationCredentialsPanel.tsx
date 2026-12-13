@@ -287,7 +287,8 @@ export function IntegrationCredentialsPanel({
       if (!Array.isArray(catalog?.providers) || !['DEV', 'HOMOLOG', 'PROD'].includes(catalog?.environment) || !Array.isArray(current)) {
         throw new Error('O servidor retornou dados inválidos de integrações.');
       }
-      const nextProviders = commercialProviders(catalog.providers);
+      const catalogProviders: Provider[] = catalog.providers;
+      const nextProviders = commercialProviders(catalogProviders);
       setProviders(nextProviders);
       setEnvironment(catalog.environment);
       setConnections(current);
