@@ -65,3 +65,6 @@ Correção funcional, sem mudança visual ou novo contrato backend: requests aut
 
 ### Residual APP-03 — 12/12/2026
 - Recuperação do carregamento inicial fail-closed; erro de leitura do shell separado de falha da mutação, retry explícito somente de leitura após write confirmado, trava síncrona para evitar concorrência de mutações e epoch para descartar resposta obsoleta. Regressões reais de renderização/retry, inclusive POST de aluno bem-sucedido seguido de falha de readback. CI e auditoria independente pendentes; sem deploy ou mudança visual premium.
+
+### 13/12/2026 — ARQ-01 delta comunicação (Draft)
+- COM1 passa a montar CommunicationCenter no shell real. Preservados escopo, ausência de leitura administrativa de integração, opt-in de automações, confirmação explícita, reconsulta de matrícula/consentimento antes de POST, trava síncrona, fail-closed em erro de leitura, retry somente leitura e preservação de write confirmado. Regressões de montagem por perfil e bloqueio em falha. Agenda, acessos e financeiro ainda não montados; não declarar ARQ-01 encerrado. D-03 consumidor e revisão visual/CI pendentes; sem deploy.

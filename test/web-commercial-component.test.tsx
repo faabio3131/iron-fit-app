@@ -206,3 +206,18 @@ test('APP-03 successful student creation followed by failed readback only retrie
   expect(writes).toBe(1);
   expect(view.getByLabelText('Nome').props.value).toBe('');
 });
+
+test('ARQ-01 communication route mounts real workspace for RECEPTION without administrative reads', async () => {
+  mockRole = 'RECEPTION';
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path: string) => payloadFor(path));
+  const view = render(<CommercialWebApp />);
+  try {
+    await waitFor(() => expect(view.getByTestId('nav-communication')).toBeTruthy());
+    fireEvent.press(view.getByTestId('nav-communication'));
+    await waitFor(() => expect(view.getByTestId('communication-center')).toBeTruthy());
+    expect(view.queryByTestId('communication-automations')).toBeNull();
+    expect(mockApi.mock.calls.map(([path]) => path)).not.toContain('/integrations/connections');
+    expect(mockApi.mock.calls.map(([path]) => path)).not.toContain('/communication/automations');
+  } finally { view.unmount(); mockRole = 'OWNER'; }
+});

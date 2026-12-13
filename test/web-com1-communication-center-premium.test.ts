@@ -7,10 +7,12 @@ const activeCenter = fs.readFileSync('src/components/CommunicationCenterPanel.ts
 test('COM-1 exposes Communication Center only to backend-authorized operational roles', () => {
   expect(web).toContain("{ key: 'communication', label: 'Comunicação'");
   expect(web).toContain("roles: operational");
-  expect(web).toContain("<CommunicationCenterPanel");
+  expect(web).toContain("<CommunicationCenter key=");
+  expect(web).toContain("canInspectIntegrations={false}");
   expect(web).toContain("canManageAutomations={can('SUPER_ADMIN', 'OWNER', 'MANAGER')}");
   // Current operational panel has no integration credentials read access.
   expect(activeCenter).not.toContain("/integrations/connections");
+  expect(center).toContain("canInspectIntegrations ? api('/integrations/connections')");
   expect(activeCenter).toContain("canManageAutomations ? api('/communication/automations')");
 });
 
