@@ -6,11 +6,16 @@ import { api } from '../src/services/api';
 import { clearSession, saveSession } from '../src/storage/token-storage';
 import { API_URL } from '../src/config/env';
 
-jest.mock('expo-secure-store', () => ({
-  getItemAsync: jest.fn(async () => null),
-  setItemAsync: jest.fn(async () => undefined),
-  deleteItemAsync: jest.fn(async () => undefined),
-}));
+jest.mock('expo-secure-store', () => {
+  // Stateful test adapter: verifies real client persistence/restore semantics.
+  // It is not a certification of the physical OS keychain.
+  const records = new Map<string,string>();
+  return {
+    getItemAsync: jest.fn(async (key:string) => records.get(key) ?? null),
+    setItemAsync: jest.fn(async (key:string,value:string) => { records.set(key,value); }),
+    deleteItemAsync: jest.fn(async (key:string) => { records.delete(key); }),
+  };
+});
 
 function fixtureCnpj(id: string) {
   let value = String(10000000 + Number.parseInt(id.slice(0, 8), 16) % 90000000) + '0001';
@@ -79,6 +84,8 @@ async function liveHttpFetch(
 liveTest(
   'frontend API client persists and reads canonical backend state against live Block 6 runtime',
   async () => {
+    // The mutating live contract must only target the isolated CI API.
+    expect(API_URL).toMatch(/^http:\/\/(127\.0\.0\.1|localhost):3333\/api\/v1$/);
     const previousFetch = global.fetch;
     global.fetch = liveHttpFetch as unknown as typeof fetch;
 
@@ -119,6 +126,8 @@ liveTest(
         refreshToken: login.refresh_token,
       });
 
+      const persisted = await SecureStore.getItemAsync('iron-fit.auth.session.v1');
+      expect(JSON.parse(persisted!)).toEqual({accessToken:login.access_token,refreshToken:login.refresh_token});
       const before = await api('/commercial/onboarding');
       expect(before.nextStep).toBe('ACADEMY_PROFILE');
 
@@ -173,12 +182,17 @@ liveTest(
 
       const prices = await api('/saas-billing/prices');
       expect(Array.isArray(prices)).toBe(true);
+      // Backend S0 deliberately seeds a legacy price only as a disposable
+      // fixture. Do not mistake that code for a production offer/entitlement.
       expect(prices.some((price: any) => price.priceCode === 'IRON_B6_BASIC_MONTHLY')).toBe(true);
+      const authority = await api('/saas-billing/authority');
+      expect(authority).toBeTruthy();
 
       await clearSession();
 
       expect(SecureStore.setItemAsync).toHaveBeenCalled();
       expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
+      expect(await SecureStore.getItemAsync('iron-fit.auth.session.v1')).toBeNull();
     } finally {
       global.fetch = previousFetch;
     }
