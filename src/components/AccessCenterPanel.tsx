@@ -487,7 +487,7 @@ export function AccessCenterPanel({
           <Action secondary label="Ocultar token" testID="access-hardware-hide-token" onPress={() => setOneTimeDeviceToken(null)} />
         </View> : null}
       </View>)}
-      {!devices.length ? <Text style={styles.muted}>Nenhum dispositivo cadastrado.</Text> : null}
+      {!devices.length ? <Text style={styles.muted}>Nenhum dispositivo cadastrado. Para configurar dispositivos, utilize uma integração de acesso homologada ou o cadastro autorizado acima.</Text> : null}
     </GlowCard> : null}
   </View>;
 }

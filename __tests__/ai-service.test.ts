@@ -101,3 +101,22 @@ test('assistant chat uses governed endpoint and also fails open', async () => {
   expect(fallback.source).toBe('fallback');
   expect(fallback.message).toContain('continua funcionando normalmente');
 });
+
+test('APP-002-F3 chat redacts message and nested credentials before transport', async () => {
+  mockApi.mockResolvedValueOnce({message:'Resposta segura'});
+  await chatWithWorkoutAssistant('Bearer TEST_BEARER senha=TEST_PASSWORD 4111111111111111', {
+    workoutCount:2, refresh_token:'TEST_REFRESH', financial:{cvv:'987'},
+    note:'api-key=TEST_KEY', password:'TEST_CONTEXT_PASSWORD',
+  });
+  const body=mockApi.mock.calls[0][2].body as string;
+  expect(body).toContain('"workoutCount":2');
+  expect(body).toContain('[REDACTED]');
+  for(const secret of ['TEST_BEARER','TEST_PASSWORD','4111111111111111','TEST_REFRESH','987','TEST_KEY','TEST_CONTEXT_PASSWORD']) expect(body).not.toContain(secret);
+});
+test.each([[401,'sessão'],[403,'não autoriza'],[429,'limite de uso'],[503,'temporariamente indisponível']] as const)('APP-002-F3 chat HTTP %s preserves safe distinct feedback',async(status,message)=>{
+  mockApi.mockRejectedValueOnce(Object.assign(new Error('upstream-private-details'),{status}));
+  const reply=await chatWithWorkoutAssistant('Treino',{},25);
+  expect(reply.source).toBe('fallback');
+  expect(reply.message).toContain(message);
+  expect(reply.message).not.toContain('upstream-private-details');
+});

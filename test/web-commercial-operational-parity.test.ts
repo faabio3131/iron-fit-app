@@ -13,10 +13,10 @@ test('commercial Web exposes canonical mutation paths for remaining operational 
   expect(composer).toContain('manual-workout-create');
   expect(composer).toContain("api('/workouts'");
   expect(scheduleManagement).toContain('schedule-book');
-  expect(web).toContain('<ScheduleManagementPanel');
+  expect(web).toContain('<ScheduleWorkspace');
   expect(accessCenter).toContain("api('/access/credentials'");
   expect(accessCenter).toContain('access-credential-create');
-  expect(web).toContain('<AccessCenterPanel');
+  expect(web).toContain('<AccessCenterWorkspace');
   expect(web).not.toMatch(/JSON\.stringify\([^\n]*gymId/);
 });
 

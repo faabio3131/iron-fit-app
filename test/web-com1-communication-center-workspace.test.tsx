@@ -41,7 +41,7 @@ describe('COM-1 Communication Center', () => {
       if (path === '/communication/templates') return [];
       if (path === '/communication/messages' && !options) return [];
       if (path === '/students') return [{ id: 'student-a', name: 'Aluno A' }];
-      if (path === '/students/student-a') return { id: 'student-a', name: 'Aluno A', consentComm: true };
+      if (path === '/students/student-a') return { id: 'student-a', name: 'Aluno A', consentComm: true, status: 'ACTIVE' };
       if (path === '/communication/messages' && options?.method === 'POST') {
         return { id: 'message-a', status: 'QUEUED' };
       }
@@ -56,6 +56,8 @@ describe('COM-1 Communication Center', () => {
 
     fireEvent.changeText(view.getByLabelText('Mensagem'), 'Lembrete de treino');
     fireEvent.press(view.getByTestId('communication-queue-message'));
+    expect(mockApi.mock.calls.filter(([path, , options]) => path === '/communication/messages' && options?.method === 'POST')).toHaveLength(0);
+    fireEvent.press(view.getByTestId('communication-confirm-queue'));
 
     await waitFor(() =>
       expect(mockApi).toHaveBeenCalledWith(
@@ -103,4 +105,21 @@ describe('COM-1 Communication Center', () => {
     expect(view.getByText('Lembrete')).toBeTruthy();
     expect(view.getByText('Ativa')).toBeTruthy();
   });
+});
+
+test('workspace read failure blocks all writes and retries only the read', async () => {
+  mockApi.mockReset();
+  let unavailable = true;
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/communication/messages' && unavailable) throw new Error('readback unavailable');
+    return [];
+  });
+  const view = render(<CommunicationCenter />);
+  await waitFor(() => expect(view.getByTestId('communication-read-error')).toBeTruthy());
+  expect(view.queryByTestId('communication-create-template')).toBeNull();
+  expect(view.queryByTestId('communication-queue-message')).toBeNull();
+  unavailable = false;
+  fireEvent.press(view.getByTestId('communication-retry'));
+  await waitFor(() => expect(view.getByTestId('communication-center')).toBeTruthy());
+  expect(mockApi.mock.calls.filter(([, , options]) => options?.method === 'POST')).toHaveLength(0);
 });
