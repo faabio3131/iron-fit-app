@@ -22,3 +22,11 @@ Ensaio isolado combinado: https://github.com/faabio3131/iron-fit-app/actions/run
 - npm audit: **24 moderadas, zero low/high/critical**, única causa raiz glob <=14.0.5 na cadeia legada Jest/test-exclude. Os resultados substituem os números anteriores de triagem.
 - SHA-256 do lockfile npm: aaf7b786d35636214bb396f4b51f45d6ca2719ccc00bb43920476635368d534a. Reconstituição verificada byte a byte pelo hash.
 - A sugestão de downgrade para Jest 25 é incompatível; não aplicar. A resolução de glob exige versão validada da cadeia de testes, sem amputar cobertura.
+
+
+## Consolidacao R6 — variantes de glob e cobertura (14/12/2026)
+
+- Baseline: 45 achados npm audit (36 moderados, 9 baixos). Candidato selecionado: 3 moderados, 0 baixos, 0 altos, 0 criticos. Reducao de 93,3%. Nao equivale a zero vulnerabilidades.
+- Ensaio selecionado: run 49210230725, job 151387985903 (`glob-and-exclude`): 108 suites, 545 testes, descoberta e instrumentacao real da cobertura preservadas, exportacao Expo e Expo Doctor 21/21. Lockfile gerado por npm, SHA-256 `582c3759032546c0ee5ebea9bf3ec8a357f5cb928cb3e4885742fedc1acd14a5` conferido antes do commit.
+- `glob-only` falhou em compatibilidade e nao foi incorporado. Ultimo ensaio (49210508665, 151388871314) passou os testes, mas aumentou o audit para 13 moderados; descartado. Sem `npm audit fix --force`, sem downgrade de Jest nem troca de SDK.
+- Restam tres achados moderados no grafo transitivo glob/minimatch, inclusive `test-exclude`. Manter registrados para correcao compativel; nao classificar como encerrados. Os workflows do HEAD integrado e o S0 cruzado ainda precisam certificar a nova arvore.
