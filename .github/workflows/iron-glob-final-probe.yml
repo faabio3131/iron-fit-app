@@ -1,0 +1,82 @@
+name: IRON isolated final nested glob remediation
+on:
+  push:
+    branches: ['audit/iron-app-glob-final-20261214']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [glob-and-exclude]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve bounded glob candidate
+        env:
+          IRON_CANDIDATE: ${{ matrix.candidate }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp package.json /tmp/iron-package-original.json
+          cp package-lock.json /tmp/iron-lock-original.json
+          node <<'NODE'
+          const fs=require('node:fs'),cp=require('node:child_process');
+          const view=(name,field)=>JSON.parse(cp.execFileSync('npm',['view',name,field,'--json'],{encoding:'utf8',timeout:60000}));
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const exclude=view('test-exclude@latest','version');
+          console.log('IRON_EXCLUDE_METADATA '+JSON.stringify({version:exclude,dependencies:view('test-exclude@latest','dependencies')}));
+          p.overrides['glob@7']='14.0.6';
+          if(process.env.IRON_CANDIDATE==='glob-and-exclude'){
+            if(!/^\d+\.\d+\.\d+$/.test(exclude))throw Error('No stable test-exclude');
+            p.overrides['test-exclude']={'.':exclude,'glob':'14.0.6','minimatch':'11.0.13'};
+            p.overrides['glob@10']='14.0.6';
+            p.overrides['glob@11']='14.0.6';
+            p.overrides['glob@13']='14.0.6';
+          }
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          set +e
+          npm audit --json > /tmp/iron-audit-after.json
+          echo "IRON_AUDIT_EXIT=$?"
+          set -e
+          node <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto');
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const oldPkg=JSON.parse(fs.readFileSync('/tmp/iron-package-original.json','utf8'));
+          for(const key of ['dependencies','devDependencies','scripts'])if(JSON.stringify(pkg[key])!==JSON.stringify(oldPkg[key]))throw Error('Direct dependency or script changed');
+          const before=JSON.parse(fs.readFileSync('/tmp/iron-lock-original.json','utf8'));
+          const raw=fs.readFileSync('package-lock.json','utf8'),after=JSON.parse(raw);
+          if(raw!==JSON.stringify(after,null,2)+'\n')throw Error('Unexpected lock format');
+          const changes={};for(const [key,value] of Object.entries(after.packages))if(JSON.stringify(before.packages[key])!==JSON.stringify(value))changes[key]=value;
+          const removed=Object.keys(before.packages).filter(k=>!(k in after.packages));
+          const metadata={...after};delete metadata.packages;
+          console.log('IRON_LOCK_PATCH_START');
+          console.log(JSON.stringify({overrides:pkg.overrides,keys:Object.keys(after.packages),changes,removed,metadata,sha256:crypto.createHash('sha256').update(raw).digest('hex')}));
+          console.log('IRON_LOCK_PATCH_END');
+          const audit=JSON.parse(fs.readFileSync('/tmp/iron-audit-after.json','utf8'));
+          console.log('IRON_AUDIT_SUMMARY '+JSON.stringify({counts:audit.metadata?.vulnerabilities,roots:Object.values(audit.vulnerabilities??{}).filter(v=>v.via.some(x=>typeof x==='object')).map(v=>({name:v.name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))}));
+          NODE
+      - name: Verify actual Jest discovery, execution, instrumentation and Expo release
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          npm run typecheck
+          npm run lint
+          npm test -- --listTests --runInBand --json > /tmp/iron-test-list.txt
+          node -e "const f=require('node:fs').readFileSync('/tmp/iron-test-list.txt','utf8');const list=JSON.parse(f.slice(f.indexOf('[\"')));if(list.length!==108)throw Error('Jest discovery changed: '+list.length)"
+          npm test -- --runInBand --coverage --coverageReporters=text-summary --json --outputFile=/tmp/iron-jest-result.json
+          node -e "const r=require('/tmp/iron-jest-result.json');if(r.numTotalTestSuites!==108||r.numPassedTests!==545||r.numFailedTests!==0||!r.coverageMap||Object.keys(r.coverageMap).length===0)throw Error('Coverage/test contract changed');console.log('IRON_TEST_DISCOVERY_AND_COVERAGE_OK')"
+          npx expo export --platform web --output-dir /tmp/iron-glob-export
+          npx expo-doctor@1.20.4
