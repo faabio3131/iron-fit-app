@@ -26,9 +26,10 @@ test('commercial shell does not hide authority failures and blocks invalid comme
 
 test('CI keeps dependency high-severity audit and production exports', () => {
   expect(workflow).toContain('node scripts/dependency-audit.mjs');
-  expect(dependencyAudit).toContain('GHSA-vfj7-8cjw-p6xm');
-  expect(dependencyAudit).toContain('GHSA-86w9-cpqp-85rv');
-  expect(dependencyAudit).toContain('2026-11-15T00:00:00Z');
+  expect(workflow).toContain('node --test test/dependency-audit-report.mjs');
+  expect(dependencyAudit).toContain('findBlockingAuditFindings(parseAuditProcess(result))');
+  expect(dependencyAudit).not.toContain('GHSA-vfj7-8cjw-p6xm');
+  expect(dependencyAudit).not.toContain('GHSA-86w9-cpqp-85rv');
   expect(workflow).toMatch(/expo export --platform android/);
   expect(workflow).toMatch(/expo export --platform web/);
 });
