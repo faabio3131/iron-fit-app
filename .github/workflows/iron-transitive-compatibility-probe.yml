@@ -1,0 +1,87 @@
+name: IRON isolated transitive compatibility probe
+on:
+  push:
+    branches: ['audit/iron-app-transitive-compatibility-20261214']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [css, fingerprint, combined]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve bounded transitive candidate
+        env:
+          IRON_CANDIDATE: ${{ matrix.candidate }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp package.json /tmp/iron-package-original.json
+          cp package-lock.json /tmp/iron-lock-original.json
+          node <<'NODE'
+          const fs=require('node:fs'), cp=require('node:child_process');
+          const view=(p,field)=>JSON.parse(cp.execFileSync('npm',['view',p,field,'--json'],{encoding:'utf8',timeout:60000}));
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          for(const name of ['css-select','css-what','react-native-svg','@expo/fingerprint','jest-expo','jest','glob']){
+            try{console.log('IRON_REGISTRY_METADATA '+name+' '+JSON.stringify({version:view(name+'@latest','version'),dependencies:view(name+'@latest','dependencies'),peerDependencies:view(name+'@latest','peerDependencies')}));}
+            catch{console.log('IRON_REGISTRY_METADATA_UNAVAILABLE '+name);}
+          }
+          if(process.env.IRON_CANDIDATE!=='fingerprint'){
+            const css=view('css-select@latest','version');
+            const what=view('css-what@latest','version');
+            if(!/^\d+\.\d+\.\d+$/.test(css)||!/^\d+\.\d+\.\d+$/.test(what))throw Error('Stable CSS dependency unavailable');
+            p.overrides['react-native-svg']={'css-select':css};
+            p.overrides['css-select']={'css-what':what};
+          }
+          if(process.env.IRON_CANDIDATE!=='css') p.overrides['@expo/fingerprint']={'minimatch':'11.0.13'};
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          set +e
+          npm audit --json > /tmp/iron-audit-after.json
+          echo "IRON_AUDIT_EXIT=$?"
+          set -e
+          node <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto');
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const original=JSON.parse(fs.readFileSync('/tmp/iron-package-original.json','utf8'));
+          for(const key of ['dependencies','devDependencies','scripts'])if(JSON.stringify(pkg[key])!==JSON.stringify(original[key]))throw Error('Direct dependency or script changed');
+          const before=JSON.parse(fs.readFileSync('/tmp/iron-lock-original.json','utf8'));
+          const raw=fs.readFileSync('package-lock.json','utf8'),after=JSON.parse(raw);
+          if(raw!==JSON.stringify(after,null,2)+'\n')throw Error('Unexpected lock format');
+          const changes={};for(const [key,value] of Object.entries(after.packages))if(JSON.stringify(before.packages[key])!==JSON.stringify(value))changes[key]=value;
+          const removed=Object.keys(before.packages).filter(k=>!(k in after.packages));
+          const metadata={...after};delete metadata.packages;
+          console.log('IRON_LOCK_PATCH_START');
+          console.log(JSON.stringify({overrides:pkg.overrides,keys:Object.keys(after.packages),changes,removed,metadata,sha256:crypto.createHash('sha256').update(raw).digest('hex')}));
+          console.log('IRON_LOCK_PATCH_END');
+          const audit=JSON.parse(fs.readFileSync('/tmp/iron-audit-after.json','utf8'));
+          console.log('IRON_AUDIT_SUMMARY '+JSON.stringify({counts:audit.metadata?.vulnerabilities,roots:Object.values(audit.vulnerabilities??{}).filter(v=>v.via.some(x=>typeof x==='object')).map(v=>({name:v.name,range:v.range,severity:v.severity,fixAvailable:v.fixAvailable}))}));
+          NODE
+      - name: Verify runtime contracts and release build
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.candidate }}" != css ]; then
+            node -e "const f=require('@expo/fingerprint');if(typeof f.createFingerprintAsync!=='function')throw Error('Fingerprint API unavailable');f.createFingerprintAsync(process.cwd(),{platforms:['android']}).then(x=>{if(typeof x.hash!=='string'||!x.hash)throw Error('Fingerprint failed');console.log('IRON_FINGERPRINT_OK')}).catch(e=>{console.error(e);process.exit(1)})"
+          fi
+          if [ "${{ matrix.candidate }}" != fingerprint ]; then
+            node -e "const path=require('node:path');const p=require.resolve('react-native-svg/package.json');const css=require(require.resolve('css-select',{paths:[path.dirname(p)]}));if(typeof css.is!=='function'||typeof css.selectAll!=='function')throw Error('CSS select API mismatch');const html=require(require.resolve('css-what',{paths:[path.dirname(require.resolve('css-select',{paths:[path.dirname(p)]}))]}));if(typeof html.parse!=='function'||html.parse('svg > path').length!==1)throw Error('CSS parser contract failed');console.log('IRON_CSS_CONTRACT_OK')"
+          fi
+          npm run typecheck
+          npm run lint
+          npm test -- --runInBand
+          npx expo export --platform web --output-dir /tmp/iron-deps-export
+          npx expo-doctor@1.20.4
