@@ -74,7 +74,7 @@ Esses endpoints são opcionais para a experiência mobile. Enquanto o backend n�
 
 ## Governança IRON Intelligence
 
-**Status: IRON INTELLIGENCE: FASE 5 PROMOVIDA E CERTIFICADA NA MAIN.**
+**Histórico: FASE 5 — implementação mobile verificada na CI do SHA indicado abaixo; não equivale à certificação global atual.**
 
 Promoção canônica:
 - PR #4: `[CORE-MOBILE] Iron Intelligence & Governed Graceful Fallback`.
@@ -86,11 +86,11 @@ Promoção canônica:
 
 A camada de inteligência é complementar e nunca pode se tornar dependência obrigatória dos fluxos homologados. Falha, timeout, indisponibilidade de rede ou ausência dos endpoints de IA deve degradar para conteúdo local seguro sem bloquear `/me/workouts`, `/me/assessments`, autenticação, navegação ou demais funções do aluno. Credenciais, tokens, senhas e dados financeiros sensíveis são proibidos nos payloads enviados à camada de IA.
 
-O backend canônico ainda não publica as rotas opcionais de IA; portanto a certificação desta FASE 5 refere-se à arquitetura e experiência mobile governada/fail-open, não à disponibilidade de inferência no backend.
+Na FASE 5 histórica, as rotas opcionais de IA ainda não estavam publicadas pelo backend. O estado atual deve ser reconciliado com o código e contratos canônicos; a disponibilidade de inferência real depende de homologação do provedor. A validação histórica refere-se à arquitetura e experiência mobile governada/fail-open.
 
 ## Packaging, EAS e Store Readiness
 
-**Status: MOBILE STORE READINESS: FASE 6 PROMOVIDA E CERTIFICADA NA MAIN.**
+**Histórico: FASE 6 — configuração de packaging verificada na CI do SHA indicado; publicação em loja não comprovada.**
 
 Configuração canônica de release:
 - `eas.json` define `development`, `preview` e `production`.
@@ -117,11 +117,11 @@ Promoção canônica da FASE 6:
 
 A certificação da FASE 6 significa que a configuração de packaging e a esteira de validação estão prontas para geração de release. Ela não significa que um AAB já foi gerado, assinado, enviado ou publicado. A execução real de EAS Build/Google Play exige projeto EAS, credenciais de assinatura e variáveis/segredos de produção corretamente configurados.
 
-Risco residual conhecido: `npm ci` reporta atualmente 11 vulnerabilidades moderadas transitivas. Não executar `npm audit fix --force` sem uma fase própria de compatibilidade e regressão.
+Registro histórico daquela CI: 11 vulnerabilidades moderadas transitivas; o estado atual exige o gate de dependências do HEAD vigente. Não executar `npm audit fix --force` sem uma fase própria de compatibilidade e regressão.
 
 ## Bundle Verification, E2E Smoke e Release Certification
 
-**Status: MOBILE RELEASE: 100% STORE READY & CERTIFIED.**
+**Histórico: FASE 7 — bundle e smoke E2E verificados na CI do SHA indicado; não GO-LIVE.**
 
 A FASE 7 adiciona certificação de bundle de produção e smoke E2E sobre a arquitetura real do aplicativo. O teste `__tests__/e2e-smoke.test.tsx` percorre `App -> AuthProvider -> RootNavigator -> screens -> services`, mockando apenas as bordas externas `fetch` e SecureStore, e certifica:
 - login bem-sucedido com persistência segura de access/refresh token;
@@ -150,9 +150,9 @@ Promoção canônica da FASE 7:
 - Squash merge funcional na `main`: `88f970c82992d0354bb43c8a1c736c4ee7bcc238`.
 - Mobile CI pós-merge: `34040989649` — SUCCESS.
 
-A classificação **100% STORE READY & CERTIFIED** significa que o código mobile, manifesto, dependências nativas, perfis EAS, quality gates, smoke E2E e bundle estático de produção estão certificados para a etapa de emissão do binário. Não significa que um APK/AAB de cloud build já tenha sido assinado, enviado ao Google Play ou publicado; essas ações continuam dependentes das credenciais EAS/Android e do ambiente de produção.
+A validação histórica de bundle e preparação para loja significa que o código mobile, manifesto, dependências nativas, perfis EAS, quality gates, smoke E2E e bundle estático de produção estão certificados para a etapa de emissão do binário. Não significa que um APK/AAB de cloud build já tenha sido assinado, enviado ao Google Play ou publicado; essas ações continuam dependentes das credenciais EAS/Android e do ambiente de produção.
 
-Débitos não bloqueantes conhecidos: `npm ci` reporta 11 vulnerabilidades moderadas transitivas; os testes também expõem o aviso de depreciação de `SafeAreaView` do React Native. Nenhum dos dois foi alterado nesta fase para evitar extrapolação de escopo e regressão.
+Registro histórico daquela CI, não avaliação do HEAD atual: 11 vulnerabilidades moderadas transitivas; os testes também expõem o aviso de depreciação de `SafeAreaView` do React Native. Nenhum dos dois foi alterado nesta fase para evitar extrapolação de escopo e regressão.
 
 ## Quality Gate
 

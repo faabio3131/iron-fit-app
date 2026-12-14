@@ -36,3 +36,19 @@ export function parseAuditProcess(result) {
   }
   return report;
 }
+
+// No high/critical exception remains approved: the previous temporary waivers
+// expired on 2026-11-15. Treat even inconsistent nested advisory severity as
+// blocking rather than trusting a weaker aggregate severity.
+export function findBlockingAuditFindings(report) {
+  validateAuditReport(report);
+  const blocking = new Set(['high', 'critical']);
+  return Object.entries(report.vulnerabilities).flatMap(([name, finding]) => {
+    const nested = finding.via.filter(via => via && typeof via === 'object');
+    const severity = [finding.severity, ...nested.map(via => String(via.severity ?? '').toLowerCase())]
+      .find(level => level === 'critical')
+      ?? [finding.severity, ...nested.map(via => String(via.severity ?? '').toLowerCase())]
+        .find(level => blocking.has(level));
+    return severity ? [{ name, severity, reason: 'no active high/critical waiver' }] : [];
+  });
+}

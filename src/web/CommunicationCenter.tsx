@@ -103,6 +103,9 @@ export function CommunicationCenter({
   const [environment, setEnvironment] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
+  const [studentError, setStudentError] = useState('');
+  const [studentAttempt, setStudentAttempt] = useState(0);
+  const studentEpoch = useRef(0);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [messageTitle, setMessageTitle] = useState('');
   const [messageBody, setMessageBody] = useState('');
@@ -153,7 +156,8 @@ export function CommunicationCenter({
     } catch (reason) {
       if (epoch !== loadEpoch.current) return;
       setTemplates([]); setMessages([]); setStudents([]); setAutomations([]); setConnections([]);
-      setSelectedStudentId(''); setSelectedStudent(null); setSelectedTemplateId('');
+      studentEpoch.current++;
+      setSelectedStudentId(''); setSelectedStudent(null); setStudentError(''); setSelectedTemplateId('');
       setEnvironment('');
       setError(reason instanceof Error ? reason.message : 'Falha ao carregar o Communication Center.');
     } finally {
@@ -170,27 +174,40 @@ export function CommunicationCenter({
 
   useEffect(() => {
     if (!selectedStudentId) return;
+    const epoch = studentEpoch.current;
     let active = true;
+    const isCurrent = () => active && epoch === studentEpoch.current;
     api('/students/' + encodeURIComponent(selectedStudentId))
       .then((student) => {
-        if (active) setSelectedStudent(student);
+        if (!isCurrent()) return;
+        if (!student || student.id !== selectedStudentId) {
+          throw new Error('Não foi possível confirmar a identidade do aluno.');
+        }
+        setSelectedStudent(student);
       })
-      .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : 'Falha ao verificar o aluno.');
+      .catch(() => {
+        if (!isCurrent()) return;
+        setSelectedStudent(null);
+        setConfirmQueue(false);
+        setStudentError('Não foi possível verificar o consentimento do aluno.');
       });
     return () => {
       active = false;
     };
-  }, [selectedStudentId]);
+  }, [selectedStudentId, studentAttempt]);
 
   const studentLoading =
-    !!selectedStudentId && selectedStudent?.id !== selectedStudentId;
+    !!selectedStudentId && !studentError && selectedStudent?.id !== selectedStudentId;
 
   function selectStudent(studentId: string) {
     if (mutationInFlight.current) return;
+    // Fence late readbacks immediately, including a retry of the same student.
+    studentEpoch.current++;
     setConfirmQueue(false);
     setSelectedStudent(null);
+    setStudentError('');
     setSelectedStudentId(studentId);
+    setStudentAttempt(attempt => attempt + 1);
   }
 
   async function execute(operation: () => Promise<unknown>, success: string, onConfirmed: () => void) {
@@ -247,6 +264,8 @@ export function CommunicationCenter({
     if (
       !dataReady || loading || mutationInFlight.current || !confirmQueue
       || !selectedStudentId
+      || studentError
+      || selectedStudent?.id !== selectedStudentId
       || selectedStudent?.consentComm !== true
       || selectedStudent?.status !== 'ACTIVE'
       || !messageBody.trim()
@@ -365,7 +384,12 @@ export function CommunicationCenter({
             ))}
           </View>
 
-          {studentLoading ? (
+          {studentError ? (
+            <View style={styles.consentBlocked}>
+              <Text testID="communication-student-error" style={styles.consentTitle}>{studentError}</Text>
+              <ActionButton testID="communication-student-retry" label="Tentar verificar novamente" secondary disabled={saving || loading} onPress={() => selectStudent(selectedStudentId)} />
+            </View>
+          ) : studentLoading ? (
             <Text style={styles.meta}>Verificando consentimento…</Text>
           ) : selectedStudent ? (
             <View style={selectedStudent.consentComm ? styles.consentOk : styles.consentBlocked}>
@@ -429,6 +453,8 @@ export function CommunicationCenter({
               saving
               || studentLoading
               || !selectedStudentId
+              || !!studentError
+              || selectedStudent?.id !== selectedStudentId
               || selectedStudent?.consentComm !== true
               || selectedStudent?.status !== 'ACTIVE'
               || !messageBody.trim()
