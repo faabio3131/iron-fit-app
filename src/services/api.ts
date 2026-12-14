@@ -27,6 +27,32 @@ async function parseBody(response: Response) {
   }
 }
 
+// Bound session lifecycle I/O, including reading the response body. A timeout
+// is an ambiguous remote outcome: do not retry refresh or recreate local identity.
+const AUTH_SESSION_IO_TIMEOUT_MS = 15_000;
+
+async function sessionRequest(url: string, options: RequestInit) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('Tempo limite na comunicação da sessão.'));
+      controller.abort();
+    }, AUTH_SESSION_IO_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      (async () => {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        return { response, payload: await parseBody(response) };
+      })(),
+      deadline,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 function apiError(status: number, payload: any) {
   const message = typeof payload?.message === 'string'
     ? payload.message
@@ -68,12 +94,11 @@ async function refreshSession(generation: number, attempted: AuthSession): Promi
   const promise = (async () => {
     let issued: AuthSession | null = null;
     try {
-      const response = await fetch(`${API_URL}/auth/refresh`, {
+      const { response, payload } = await sessionRequest(`${API_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: current.refreshToken }),
       });
-      const payload = await parseBody(response);
       if (!response.ok
         || typeof payload?.access_token !== 'string' || !payload.access_token
         || typeof payload?.refresh_token !== 'string' || !payload.refresh_token) {
@@ -224,12 +249,12 @@ export async function logoutSession(): Promise<void> {
     // rotation was already in flight, revoke the latest issued token instead.
     const current = (pendingRotation ? await pendingRotation : null) ?? previous;
     if (current?.refreshToken) {
-      const response = await fetch(`${API_URL}/auth/logout`, {
+      const { response, payload } = await sessionRequest(`${API_URL}/auth/logout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: current.refreshToken }),
       });
-      if (!response.ok) failure = apiError(response.status, await parseBody(response));
+      if (!response.ok) failure = apiError(response.status, payload);
     }
   } catch (error: unknown) {
     failure = error instanceof Error ? error : new Error('Falha ao revogar a sessão no servidor.');

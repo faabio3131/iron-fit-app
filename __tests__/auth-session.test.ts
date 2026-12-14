@@ -157,6 +157,79 @@ describe('auth session lifecycle', () => {
     expect(JSON.parse(stored.get(storageKey)!)).toEqual(newSession);
   });
 
+
+  test.each([401, 403, 500])('refresh failure (%i) clears identity without retrying the consumed token', async status => {
+    const fetchMock = global.fetch as jest.Mock;
+    const invalidated = jest.fn();
+    setSessionInvalidatedHandler(invalidated);
+    fetchMock.mockResolvedValueOnce(response(401, {})).mockResolvedValueOnce(response(status, {}));
+    await expect(api('/me/profile')).rejects.toThrow('Sessão alterada');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getSession()).toBeNull();
+    expect(stored.has(storageKey)).toBe(false);
+    expect(invalidated).toHaveBeenCalledTimes(1);
+  });
+
+  test('ambiguous refresh network failure does not retry or retain identity', async () => {
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockResolvedValueOnce(response(401, {})).mockRejectedValueOnce(new Error('network unavailable'));
+    await expect(api('/me/profile')).rejects.toThrow('Sessão alterada');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getSession()).toBeNull();
+    expect(stored.has(storageKey)).toBe(false);
+  });
+
+  test('stalled refresh body times out and a late token response cannot revive the identity', async () => {
+    jest.useFakeTimers();
+    try {
+      const fetchMock = global.fetch as jest.Mock;
+      const body = deferred<string>();
+      const started = deferred<void>();
+      fetchMock.mockResolvedValueOnce(response(401, {})).mockResolvedValueOnce({
+        status: 200, ok: true,
+        text: () => { started.resolve(undefined); return body.promise; },
+      });
+      const request = api('/me/profile');
+      const denied = expect(request).rejects.toThrow('Sessão alterada');
+      await started.promise;
+      await jest.advanceTimersByTimeAsync(15_000);
+      await denied;
+      expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
+      expect(getSession()).toBeNull();
+      expect(stored.has(storageKey)).toBe(false);
+      body.resolve(JSON.stringify({ access_token: 'late-access', refresh_token: 'late-refresh' }));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(getSession()).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('stalled remote logout reports uncertainty while the local identity stays fenced', async () => {
+    jest.useFakeTimers();
+    try {
+      const fetchMock = global.fetch as jest.Mock;
+      const started = deferred<void>();
+      fetchMock.mockImplementationOnce(() => {
+        started.resolve(undefined);
+        return deferred<Response>().promise;
+      });
+      const logout = logoutSession();
+      const denied = expect(logout).rejects.toThrow('Tempo limite');
+      expect(getSession()).toBeNull();
+      await started.promise;
+      await jest.advanceTimersByTimeAsync(15_000);
+      await denied;
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(getSession()).toBeNull();
+      expect(stored.has(storageKey)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('storage writes and deletions are serialized across logout and subsequent login', async () => {
     const pending = deferred<void>();
     const started = deferred<void>();
