@@ -30,3 +30,15 @@ Ensaio isolado combinado: https://github.com/faabio3131/iron-fit-app/actions/run
 - Ensaio selecionado: run 49210230725, job 151387985903 (`glob-and-exclude`): 108 suites, 545 testes, descoberta e instrumentacao real da cobertura preservadas, exportacao Expo e Expo Doctor 21/21. Lockfile gerado por npm, SHA-256 `582c3759032546c0ee5ebea9bf3ec8a357f5cb928cb3e4885742fedc1acd14a5` conferido antes do commit.
 - `glob-only` falhou em compatibilidade e nao foi incorporado. Ultimo ensaio (49210508665, 151388871314) passou os testes, mas aumentou o audit para 13 moderados; descartado. Sem `npm audit fix --force`, sem downgrade de Jest nem troca de SDK.
 - Restam tres achados moderados no grafo transitivo glob/minimatch, inclusive `test-exclude`. Manter registrados para correcao compativel; nao classificar como encerrados. Os workflows do HEAD integrado e o S0 cruzado ainda precisam certificar a nova arvore.
+
+## Fechamento das três ocorrências residuais — 14/12/2026
+
+Ensaio isolado selecionado: [run 49303283431 / job global-scoped 151700994247](https://github.com/faabio3131/iron-fit-app/actions/runs/49303283431/job/151700994247), SUCCESS.
+- Causa raiz: coexistência de overrides por faixa e dependências aninhadas de test-exclude 8; glob 13.0.7 e minimatch 10.2.6 permaneciam na árvore.
+- Solução: override único glob 14.0.6; minimatch@10 e minimatch@11 → 11.0.13; preservar minimatch 3.1.5 dos consumidores ESLint e test-exclude 8.0.0.
+- Lockfile npm SHA-256 `53c43cb2c8cd12c3a71ba2a468dc903b2fdabc6eaea8cb1a20b004f25e8ae768`, reconstituído e conferido byte a byte. Uma entrada atualizada e seis entradas redundantes removidas; nenhuma dependência direta, script ou versão Expo/React Native/Jest alterada.
+- npm ci sem omissão de scripts ou dependências; npm audit JSON: 0 info/low/moderate/high/critical, total 0, e audit --audit-level=low: found 0 vulnerabilities.
+- Contratos glob/minimatch e fingerprint Android, typecheck, lint, descoberta 108 suites, 545/545 testes, cobertura instrumentada, exportação Web e Expo Doctor 21/21 aprovados.
+- Variante de lockfile recriado (clean-range) descartada: falhou em verificação de API no módulo resolvido a partir da raiz. Não houve downgrade, --force, supressão de alertas ou amputação de cobertura.
+- Gate CI de audit elevado de high para low, mantendo falha em qualquer severidade baixa ou superior. Audit zero é evidência pontual do grafo e do registro consultado, não garantia permanente.
+- Próximos gates: CI dos HEADs efetivos, S0 cruzado com pin imutável e recertificação independente. Sem merge ou deploy.
