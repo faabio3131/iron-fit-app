@@ -1,0 +1,105 @@
+name: IRON zero-audit consumer resolution gate
+on:
+  push:
+    branches: ['audit/iron-app-zero-audit-consumer-20261214']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [global-scoped, global-range]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve patched transitive graph without downgrades
+        env:
+          VARIANT: ${{ matrix.variant }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp package.json /tmp/iron-package-before.json
+          cp package-lock.json /tmp/iron-lock-before.json
+          node <<'NODE'
+          const fs=require('node:fs'),cp=require('node:child_process');
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const before=p.overrides;
+          const o={};
+          for(const [key,value] of Object.entries(before)){
+            if(/^glob(?:@|$)/.test(key)||/^minimatch(?:@|$)/.test(key))continue;
+            if(key==='@expo/fingerprint')continue;
+            o[key]=value;
+          }
+          // A single override for glob avoids competing range rules and
+          // catches the nested ^13 dependency of test-exclude.
+          o.glob='14.0.6';
+          if(process.env.VARIANT==='global-scoped'){
+            o['minimatch@10']='11.0.13';
+            o['minimatch@11']='11.0.13';
+          }else{
+            o['minimatch@>=7 <12']='11.0.13';
+          }
+          // Preserve the already verified test-exclude 8 API; legacy
+          // minimatch 3 remains untouched for ESLint.
+          if(o['test-exclude']!=='8.0.0')throw Error('Unexpected test-exclude baseline');
+          p.overrides=o;
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          for(const spec of ['glob@14.0.6','minimatch@11.0.13','test-exclude@8.0.0']){
+            console.log('IRON_REGISTRY '+spec+' '+cp.execFileSync('npm',['view',spec,'version','dependencies','engines','--json'],{encoding:'utf8',timeout:60000}).trim());
+          }
+          NODE
+          if [ "$VARIANT" = clean-range ]; then rm package-lock.json; fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-fund --no-audit
+          set +e
+          npm audit --json > /tmp/iron-audit.json
+          audit_rc=$?
+          set -e
+          echo "IRON_AUDIT_EXIT=$audit_rc"
+          node <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto');
+          const before=JSON.parse(fs.readFileSync('/tmp/iron-lock-before.json','utf8'));
+          const oldPkg=JSON.parse(fs.readFileSync('/tmp/iron-package-before.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          for(const key of ['dependencies','devDependencies','scripts'])if(JSON.stringify(pkg[key])!==JSON.stringify(oldPkg[key]))throw Error('Direct dependency or script changed '+key);
+          const raw=fs.readFileSync('package-lock.json','utf8'),after=JSON.parse(raw);
+          if(raw!==JSON.stringify(after,null,2)+'\n')throw Error('Unexpected lock format');
+          const changes={};
+          for(const [key,value] of Object.entries(after.packages))if(JSON.stringify(before.packages[key])!==JSON.stringify(value))changes[key]=value;
+          const removed=Object.keys(before.packages).filter(k=>!(k in after.packages));
+          const metadata={...after};delete metadata.packages;
+          const audit=JSON.parse(fs.readFileSync('/tmp/iron-audit.json','utf8'));
+          console.log('IRON_AUDIT_SUMMARY '+JSON.stringify({counts:audit.metadata?.vulnerabilities,roots:Object.values(audit.vulnerabilities??{}).map(v=>({name:v.name,severity:v.severity,range:v.range,nodes:v.nodes,fixAvailable:v.fixAvailable}))}));
+          const graph=Object.entries(after.packages).filter(([k])=>/\/(glob|minimatch|test-exclude)$/.test(k)).map(([k,v])=>[k,v.version]);
+          console.log('IRON_RESOLVED_GRAPH '+JSON.stringify(graph));
+          if(!audit.metadata?.vulnerabilities||audit.metadata.vulnerabilities.total!==0||audit.error)throw Error('Audit is not zero');
+          if(graph.some(([k,v])=>k.endsWith('/glob')&&v!=='14.0.6'||k.endsWith('/minimatch')&&!['3.1.5','11.0.13'].includes(v)))throw Error('Unexpected residual graph');
+          console.log('IRON_LOCK_PATCH_START');
+          console.log(JSON.stringify({overrides:pkg.overrides,keys:Object.keys(after.packages),changes,removed,metadata,sha256:crypto.createHash('sha256').update(raw).digest('hex')}));
+          console.log('IRON_LOCK_PATCH_END');
+          NODE
+          test "$audit_rc" = 0
+      - name: Verify actual test discovery, instrumentation, runtime and release
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          node -e "const f=require('@expo/fingerprint');f.createFingerprintAsync(process.cwd(),{platforms:['android']}).then(x=>{if(typeof x.hash!=='string'||!x.hash)throw Error('Fingerprint failed');console.log('IRON_FINGERPRINT_OK')}).catch(e=>{console.error(e);process.exit(1)})"
+          node -e "const cr=require('node:module').createRequire;const istanbul=cr(require.resolve('babel-plugin-istanbul'));const consumer=cr(istanbul.resolve('test-exclude'));const g=consumer('glob'),m=consumer('minimatch');if(typeof g.globSync!=='function'||typeof m.minimatch!=='function')throw Error('Consumer API mismatch');if(!m.minimatch('src/a.ts','src/**/*.ts'))throw Error('Matching failed');const files=g.globSync('test/**/*.test.ts',{cwd:process.cwd()});if(!Array.isArray(files)||files.length===0)throw Error('Glob discovery failed');console.log('IRON_GLOB_CONTRACT_OK')"
+          npm run typecheck
+          npm run lint
+          npm test -- --listTests --runInBand --json > /tmp/iron-test-list.txt
+          node -e "const f=require('node:fs').readFileSync('/tmp/iron-test-list.txt','utf8');const list=JSON.parse(f.slice(f.indexOf('[\"')));if(list.length!==108)throw Error('Jest discovery changed: '+list.length)"
+          npm test -- --runInBand --coverage --coverageReporters=text-summary --json --outputFile=/tmp/iron-jest-result.json
+          node -e "const r=require('/tmp/iron-jest-result.json');if(r.numTotalTestSuites!==108||r.numPassedTests!==545||r.numFailedTests!==0||!r.coverageMap||Object.keys(r.coverageMap).length===0)throw Error('Coverage/test contract changed');console.log('IRON_TEST_DISCOVERY_AND_COVERAGE_OK')"
+          npx expo export --platform web --output-dir /tmp/iron-zero-export
+          npx expo-doctor@1.20.4
+          npm audit --audit-level=low
