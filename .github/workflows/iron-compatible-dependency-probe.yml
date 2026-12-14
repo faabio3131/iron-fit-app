@@ -1,0 +1,81 @@
+name: IRON isolated compatible dependency probe
+on:
+  push:
+    branches: ['audit/iron-app-compatible-deps-20261214']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve only compatible security updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp package.json /tmp/iron-package-original.json
+          cp package-lock.json /tmp/iron-lock-original.json
+          node <<'NODE'
+          const fs=require('node:fs'), cp=require('node:child_process');
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+          for(const [key,name,range] of [
+            ['node-forge','node-forge','>=1.4.4 <2.0.0'],
+            ['minimatch@11','minimatch','>=11.0.10 <12.0.0'],
+          ]){
+            try{
+              const result=JSON.parse(cp.execFileSync('npm',['view',name+'@'+range,'version','--json'],{encoding:'utf8',timeout:60000}));
+              const version=Array.isArray(result)?result.at(-1):result;
+              if(typeof version==='string'&&/^\d+\.\d+\.\d+$/.test(version)){
+                p.overrides[key]=version;
+                console.log('IRON_COMPATIBLE_OVERRIDE '+key+' '+version);
+              }
+            }catch{ console.log('IRON_NO_COMPATIBLE_OVERRIDE '+key); }
+          }
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          set +e
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          echo "IRON_AUDIT_FIX_EXIT=$?"
+          npm audit --json > /tmp/iron-audit-after.json
+          echo "IRON_AUDIT_EXIT=$?"
+          set -e
+          node <<'NODE'
+          const fs=require('node:fs'), crypto=require('node:crypto');
+          const original=JSON.parse(fs.readFileSync('/tmp/iron-lock-original.json','utf8'));
+          const after=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const beforePkg=JSON.parse(fs.readFileSync('/tmp/iron-package-original.json','utf8'));
+          for(const key of ['dependencies','devDependencies','scripts']){
+            if(JSON.stringify(pkg[key])!==JSON.stringify(beforePkg[key])) throw Error('Direct dependency or script changed: '+key);
+          }
+          const raw=fs.readFileSync('package-lock.json','utf8');
+          if(raw!==JSON.stringify(after,null,2)+'\n')throw Error('Unexpected lockfile format');
+          const changes={};for(const [key,value] of Object.entries(after.packages)){
+            if(JSON.stringify(original.packages[key])!==JSON.stringify(value))changes[key]=value;
+          }
+          const removed=Object.keys(original.packages).filter(k=>!(k in after.packages));
+          const metadata={...after};delete metadata.packages;
+          const patch={overrides:pkg.overrides,keys:Object.keys(after.packages),changes,removed,metadata,
+            sha256:crypto.createHash('sha256').update(raw).digest('hex')};
+          console.log('IRON_LOCK_PATCH_START');
+          console.log(JSON.stringify(patch));
+          console.log('IRON_LOCK_PATCH_END');
+          const audit=JSON.parse(fs.readFileSync('/tmp/iron-audit-after.json','utf8'));
+          console.log('IRON_AUDIT_SUMMARY '+JSON.stringify({counts:audit.metadata?.vulnerabilities,
+            roots:Object.values(audit.vulnerabilities??{}).filter(v=>v.via.some(x=>typeof x==='object')).map(v=>({
+            name:v.name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,
+            advisories:v.via.filter(x=>typeof x==='object').map(x=>({url:x.url,range:x.range,severity:x.severity}))}))}));
+          NODE
+      - name: Confirm install and app regression
+        run: |
+          npm ci --ignore-scripts --no-fund
+          npm run typecheck
+          npm run lint
+          npm test -- --runInBand
