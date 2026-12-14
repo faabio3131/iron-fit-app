@@ -12,3 +12,13 @@ Remanescentes (causas raiz):
 - minimatch: GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4. Cadeia Expo/tooling, npm propõe Expo 52.0.49 (breaking).
 
 Não usar npm audit fix --force, não introduzir override de major incompatível sem prova completa. Não omitir o audit nem transformar moderadas em falsas aprovações. Os achados remanescentes exigem versão upstream compatível ou substituição validada das cadeias e certificação completa do SDK. Escopo de teste interno, não aprovação de produção.
+
+## Segunda rodada — compatibilidade transitiva validada
+Ensaio isolado combinado: https://github.com/faabio3131/iron-fit-app/actions/runs/49209747763 (job 151386425909, SUCCESS).
+- css-select 7.0.0 + css-what 8.1.0, somente no domínio da dependência transitiva de react-native-svg; API CSS testada.
+- minimatch 11.0.13 para @expo/fingerprint, geração real do fingerprint Android testada.
+- Nenhuma dependência direta ou script trocado. Override de major transitivo é decisão técnica explícita, condicionada ao teste de contrato e ao gate completo.
+- Typecheck, lint sem erros, 108/108 suites, 545/545 testes, Expo Web export e Expo Doctor 21/21 PASS.
+- npm audit: **24 moderadas, zero low/high/critical**, única causa raiz glob <=14.0.5 na cadeia legada Jest/test-exclude. Os resultados substituem os números anteriores de triagem.
+- SHA-256 do lockfile npm: aaf7b786d35636214bb396f4b51f45d6ca2719ccc00bb43920476635368d534a. Reconstituição verificada byte a byte pelo hash.
+- A sugestão de downgrade para Jest 25 é incompatível; não aplicar. A resolução de glob exige versão validada da cadeia de testes, sem amputar cobertura.
