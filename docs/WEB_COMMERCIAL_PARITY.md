@@ -1,6 +1,6 @@
 # IRON — Web Commercial Parity
 
-Status: CERTIFIED — internal implementation complete and certified.
+Status: historical internal Web parity verification at the candidate and merge SHAs recorded below; current cumulative candidate requires recertification.
 
 ## Architecture
 
@@ -38,4 +38,4 @@ Required gates: typecheck, lint, Jest regression and Web E2E, Expo Doctor, depen
 - squash merge to `main`: `130e3c2b42af85c01d6822fa668f5491aa8219ae`;
 - post-merge CI: run `36209981026` — SUCCESS.
 
-This certifies the internal Web surface and its Android/Web build gates. It is not a production deployment, external-provider homologation, store-publication or final commercial-availability claim.
+This historical evidence covers the internal Web surface and Android/Web build gates at those SHAs. It is not a production deployment, external-provider homologation, store-publication or final commercial-availability claim.

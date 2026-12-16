@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAuditProcess, validateAuditReport } from '../scripts/audit-report-validation.mjs';
+import { parseAuditProcess, validateAuditReport, findBlockingAuditFindings } from '../scripts/audit-report-validation.mjs';
 
 const empty = () => ({ auditReportVersion: 2, vulnerabilities: {}, metadata: {
   vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 }
@@ -23,4 +23,25 @@ test('a valid finding report remains visible even when npm exits nonzero', () =>
   report.metadata.vulnerabilities.high = 1;
   report.metadata.vulnerabilities.total = 1;
   assert.deepEqual(parseAuditProcess(result(report, 1)), report);
+});
+
+test('no expired, unknown or critical advisory may bypass the dependency gate', () => {
+  for (const [name, severity, via] of [
+    ['braces', 'high', [{ severity: 'high', url: 'https://github.com/advisories/GHSA-vfj7-8cjw-p6xm' }]],
+    ['node-forge', 'high', [{ severity: 'high', url: 'https://github.com/advisories/GHSA-86w9-cpqp-85rv' }]],
+    ['unknown', 'high', []],
+    ['critical-fixture', 'critical', []],
+    ['inconsistent', 'moderate', [{ severity: 'critical' }]],
+  ]) {
+    const report = empty();
+    report.vulnerabilities[name] = { severity, via };
+    report.metadata.vulnerabilities[severity] = 1;
+    report.metadata.vulnerabilities.total = 1;
+    assert.equal(findBlockingAuditFindings(report).length, 1);
+  }
+  const report = empty();
+  report.vulnerabilities.fixture = { severity: 'moderate', via: [{ severity: 'moderate' }] };
+  report.metadata.vulnerabilities.moderate = 1;
+  report.metadata.vulnerabilities.total = 1;
+  assert.deepEqual(findBlockingAuditFindings(report), []);
 });

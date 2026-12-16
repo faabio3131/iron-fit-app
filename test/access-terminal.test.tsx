@@ -47,3 +47,16 @@ test('student QR comes from own portal API and fails closed without success cont
   expect(mocked.mock.calls[0]).toEqual(['/me/access/qr-code', undefined, { method: 'POST' }]);
   view.unmount();
 });
+
+test('malformed terminal 2xx never gives false green; a scanner event cannot replace a pending request', async () => {
+  mocked.mockResolvedValueOnce({ ...allowed, status: 'UNKNOWN' }).mockResolvedValueOnce(allowed);
+  const view = render(<ReceptionAccessTerminal students={[]} />);
+  fireEvent(view.getByTestId('terminal-qr'), 'submitEditing', { nativeEvent: { text: 'fixture-scanner-token-one' } });
+  await waitFor(() => expect(view.getByTestId('terminal-retry')).toBeTruthy());
+  expect(view.queryByTestId('terminal-decision')).toBeNull();
+  fireEvent(view.getByTestId('terminal-qr'), 'submitEditing', { nativeEvent: { text: 'fixture-scanner-token-two' } });
+  expect(mocked).toHaveBeenCalledTimes(1);
+  fireEvent.press(view.getByTestId('terminal-retry'));
+  await waitFor(() => expect(view.getByTestId('terminal-decision')).toBeTruthy());
+  expect(mocked.mock.calls[1][2].body).toBe(mocked.mock.calls[0][2].body);
+});

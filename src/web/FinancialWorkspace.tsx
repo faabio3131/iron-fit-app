@@ -1,727 +1,230 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { IronInput as TextInput } from '../components/IronInput';
+import React, { useState } from 'react';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ReceptionDeskAdmin } from './ReceptionDesk';
+import { AcademyFinanceOverview } from '../components/AcademyFinanceOverview';
+import { AcademyChargesPanel } from '../components/AcademyChargesPanel';
+import { GlowCard } from '../components/GlowCard';
+import { tokens, layout } from '../design/tokens';
+import { brlFromMinor, brlToMinor, positiveBrlToMinor } from '../utils/academy-money';
+import { api } from '../services/api';
 
-type CheckoutSession = {
-  chargeId: string;
-  checkoutUrl?: string | null;
-  pixQrCode?: string | null;
-  expiresAt?: string | null;
-  idempotent?: boolean;
-};
+// Single live academy-finance workspace. The older, unmounted UI duplicated
+// money parsing and could not enforce the real receipt/provider workflows.
+function financialDateIso(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return null;
+  const candidate = value.trim() + 'T00:00:00.000Z';
+  const parsed = new Date(candidate);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString() !== candidate ? null : candidate;
+}
+function Field({ label, value, onChangeText, secureTextEntry, numeric, testID }: { label: string; value: string; onChangeText: (value: string) => void; secureTextEntry?: boolean; numeric?: boolean; testID?: string }) {
+  return <View style={styles.fieldWrap}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} testID={testID} style={styles.input} value={value} onChangeText={onChangeText} secureTextEntry={secureTextEntry} keyboardType={numeric ? 'numeric' : 'default'} placeholderTextColor="#64748b" /></View>;
+}
+function Button({ label, onPress, disabled, secondary, testID }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean; testID?: string }) {
+  return <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} testID={testID} style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]} onPress={onPress} disabled={disabled}><Text style={[styles.buttonText, !secondary && styles.buttonTextOnAccent]}>{label}</Text></TouchableOpacity>;
+}
+function Section({ title, children, subtitle }: { title: string; children: React.ReactNode; subtitle?: string }) {
+  return (
+    <GlowCard style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
+      <View style={styles.sectionBody}>{children}</View>
+    </GlowCard>
+  );
+}
+const ACCOUNT_TYPES = [
+  { id: 'CASH', name: 'Caixa (dinheiro)' },
+  { id: 'BANK', name: 'Conta bancária' },
+  { id: 'DIGITAL', name: 'Carteira digital / maquininha' },
+];
+function accountTypeLabel(type?: string | null) {
+  return ACCOUNT_TYPES.find((option) => option.id === type)?.name ?? (type ? type : 'Tipo não informado');
+}
+function Chips({ rows, selected, onSelect }: { rows: any[]; selected: string; onSelect: (id: string) => void }) {
+  return <View style={styles.chips}>{rows.map((row) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: selected === row.id }} key={row.id} style={[styles.chip, selected === row.id && styles.chipActive]} onPress={() => onSelect(row.id)}><Text style={[styles.chipText, selected === row.id && styles.chipTextActive]}>{row.name ?? row.user?.name ?? row.id}</Text></TouchableOpacity>)}</View>;
+}
 
-type FinancialWorkspaceProps = {
+
+function studentLabel(row: any, students: any[]) {
+  return row.student?.user?.name ?? row.student?.name ??
+    students.find(student => student.id === row.studentId)?.user?.name ??
+    students.find(student => student.id === row.studentId)?.name ?? 'Aluno';
+}
+function financeStatus(value: string) {
+  const labels: Record<string,string> = { ACTIVE:'Ativo', TRIALING:'Em avaliação', PAST_DUE:'Em atraso', PAUSED:'Pausado',
+    CANCELED:'Cancelado', PAID:'Pago', PLANNED:'Planejado', PENDING:'Pendente', FAILED:'Falhou', REFUNDED:'Estornado', EXPIRED:'Expirado' };
+  return labels[value] ?? 'Situação não informada';
+}
+function financeDate(value: unknown) {
+  if (typeof value !== 'string') return 'Não informada';
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('pt-BR', {timeZone:'UTC'}).format(date) : 'Não informada';
+}
+
+export function FinancialWorkspace({ students, accounts, charges, subscriptions, transactions, saving, canManageReception, mutate, onUpdated }: {
   students: any[];
   accounts: any[];
-  subscriptions: any[];
   charges: any[];
-  overdueCharges: any[];
+  subscriptions: any[];
   transactions: any[];
   saving: boolean;
-  onCreateAccount: (payload: {
-    name: string;
-    type: string;
-    initialBalance: number;
-  }) => Promise<void>;
-  onCreateSubscription: (payload: {
-    studentId: string;
-    planName: string;
-    amount: number;
-    nextBillingAt?: string;
-  }) => Promise<void>;
-  onCreateCharge: (payload: {
-    studentId: string;
-    amount: number;
-    dueDate: string;
-    paymentMethod?: string;
-  }) => Promise<void>;
-  onPayCharge: (chargeId: string, payload: {
-    accountId: string;
-    paymentMethod?: string;
-  }) => Promise<void>;
-  onCreatePaymentSession?: (chargeId: string, requestId: string) => Promise<CheckoutSession>;
-};
-
-type FinancialTab = 'overview' | 'charges' | 'subscriptions' | 'history' | 'accounts';
-
-const chargeStatusOptions = [
-  { id: 'ALL', label: 'Todas' },
-  { id: 'PENDING', label: 'Em aberto' },
-  { id: 'PAID', label: 'Pagas' },
-  { id: 'FAILED', label: 'Falhas' },
-  { id: 'CANCELED', label: 'Canceladas' },
-  { id: 'REFUNDED', label: 'Estornadas' },
-];
-
-const subscriptionStatusOptions = [
-  { id: 'ALL', label: 'Todos' },
-  { id: 'ACTIVE', label: 'Ativos' },
-  { id: 'PAST_DUE', label: 'Em atraso' },
-  { id: 'PAUSED', label: 'Pausados' },
-  { id: 'CANCELED', label: 'Cancelados' },
-];
-
-const chargeStatusLabels: Record<string, string> = {
-  PENDING: 'Em aberto',
-  PROCESSING: 'Processando',
-  PAID: 'Pago',
-  FAILED: 'Falhou',
-  CANCELED: 'Cancelado',
-  EXPIRED: 'Expirado',
-  REFUNDED: 'Estornado',
-};
-
-const subscriptionStatusLabels: Record<string, string> = {
-  TRIALING: 'Teste',
-  ACTIVE: 'Ativo',
-  PAST_DUE: 'Em atraso',
-  PAUSED: 'Pausado',
-  CANCELED: 'Cancelado',
-};
-
-const transactionStatusLabels: Record<string, string> = {
-  PLANNED: 'Planejado',
-  PENDING: 'Pendente',
-  PAID: 'Pago',
-  CANCELED: 'Cancelado',
-};
-
-function money(value: unknown) {
-  const minor = Number(value ?? 0);
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(Number.isFinite(minor) ? minor / 100 : 0);
-}
-
-function toMinorUnits(value: string) {
-  const raw = value.trim().replace(/^R\$\s*/i, '');
-  if (!raw) return null;
-  const normalized = raw.includes(',')
-    ? raw.replace(/\./g, '').replace(',', '.')
-    : raw;
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) return null;
-  return Math.round(parsed * 100);
-}
-
-function dateLabel(value: unknown) {
-  if (!value) return '—';
-  const date = new Date(String(value));
-  if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
-}
-
-function studentName(student: any) {
-  return student?.user?.name ?? student?.name ?? student?.user?.email ?? student?.email ?? 'Aluno';
-}
-
-function chargeStudentName(charge: any, students: any[]) {
-  return charge?.student?.user?.name
-    ?? charge?.student?.name
-    ?? students.find((student) => student.id === charge?.studentId)?.user?.name
-    ?? students.find((student) => student.id === charge?.studentId)?.name
-    ?? 'Aluno';
-}
-
-function transactionStudentName(transaction: any, students: any[]) {
-  return students.find((student) => student.id === transaction?.studentId)?.user?.name
-    ?? students.find((student) => student.id === transaction?.studentId)?.name
-    ?? 'Aluno';
-}
-
-function Field({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  numeric,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder?: string;
-  numeric?: boolean;
+  canManageReception: boolean;
+  mutate: (operation: () => Promise<unknown>, reset?: () => void) => Promise<void>;
+  onUpdated: () => Promise<void>;
 }) {
-  return <View style={styles.field}>
-    <Text style={styles.fieldLabel}>{label}</Text>
-    <TextInput
-      accessibilityLabel={label}
-      style={styles.input}
-      value={value}
-      onChangeText={onChangeText}
-      keyboardType={numeric ? 'numeric' : 'default'}
-      placeholder={placeholder}
-      placeholderTextColor="#828A91"
-    />
-  </View>;
-}
-
-function Chip({
-  label,
-  selected,
-  onPress,
-  testID,
-}: {
-  label: string;
-  selected?: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  return <TouchableOpacity
-    testID={testID}
-    accessibilityRole="button"
-    accessibilityState={{ selected: !!selected }}
-    style={[styles.chip, selected && styles.chipActive]}
-    onPress={onPress}
-  >
-    <Text style={[styles.chipText, selected && styles.chipTextActive]}>{label}</Text>
-  </TouchableOpacity>;
-}
-
-function PrimaryButton({
-  label,
-  onPress,
-  disabled,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  testID?: string;
-}) {
-  return <TouchableOpacity
-    testID={testID}
-    accessibilityRole="button"
-    accessibilityState={{ disabled: !!disabled }}
-    disabled={disabled}
-    style={[styles.primaryButton, disabled && styles.disabled]}
-    onPress={onPress}
-  >
-    <Text style={styles.primaryButtonText}>{label}</Text>
-  </TouchableOpacity>;
-}
-
-export function FinancialWorkspace({
-  students,
-  accounts,
-  subscriptions,
-  charges,
-  overdueCharges,
-  transactions,
-  saving,
-  onCreateAccount,
-  onCreateSubscription,
-  onCreateCharge,
-  onPayCharge,
-  onCreatePaymentSession,
-}: FinancialWorkspaceProps) {
-  const [tab, setTab] = useState<FinancialTab>('overview');
-  const [studentFilter, setStudentFilter] = useState('');
-  const [chargeStatus, setChargeStatus] = useState('ALL');
-  const [subscriptionStatus, setSubscriptionStatus] = useState('ALL');
-  const [historyAccount, setHistoryAccount] = useState('');
+  const [selectedFinancialStudent, setSelectedFinancialStudent] = useState('');
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [account, setAccount] = useState({ name: '', type: 'CASH', initialBalance: '0' });
+  const [studentPlan, setStudentPlan] = useState({ planName: '', amount: '', nextBillingAt: '' });
+  const [charge, setCharge] = useState({ amount: '', dueDate: '', paymentMethod: '' });
   const [historySearch, setHistorySearch] = useState('');
-  const [selectedPaymentAccount, setSelectedPaymentAccount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('PIX');
-  const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
-  const [checkoutResult, setCheckoutResult] = useState<CheckoutSession | null>(null);
-  const [checkoutError, setCheckoutError] = useState<{ chargeId: string; message: string } | null>(null);
-  const checkoutRequestIds = useRef(new Map<string, string>());
-
-  async function createCheckout(chargeId: string) {
-    if (!onCreatePaymentSession || checkoutBusy) return;
-    const runtimeCrypto = (globalThis as typeof globalThis & { crypto?: { randomUUID?: () => string } }).crypto;
-    const requestId = checkoutRequestIds.current.get(chargeId) ?? runtimeCrypto?.randomUUID?.();
-    if (!requestId) {
-      setCheckoutError({ chargeId, message: 'Este navegador não permite criar uma solicitação segura de pagamento.' });
-      return;
-    }
-    checkoutRequestIds.current.set(chargeId, requestId);
-    setCheckoutBusy(chargeId);
-    setCheckoutError(null);
-    setCheckoutResult(null);
-    try {
-      const session = await onCreatePaymentSession(chargeId, requestId);
-      if (session?.chargeId !== chargeId) {
-        throw new Error('A sessão de pagamento não corresponde à cobrança selecionada.');
-      }
-      const checkoutUrl = typeof session?.checkoutUrl === 'string' && /^https:\/\//i.test(session.checkoutUrl)
-        ? session.checkoutUrl : null;
-      const pixQrCode = typeof session?.pixQrCode === 'string' && session.pixQrCode.trim()
-        ? session.pixQrCode : null;
-      if (!checkoutUrl && !pixQrCode) {
-        throw new Error('O provedor não disponibilizou um link ou código Pix válido.');
-      }
-      setCheckoutResult({ ...session, chargeId, checkoutUrl, pixQrCode });
-    } catch (error) {
-      setCheckoutError({ chargeId, message: error instanceof Error ? error.message : 'Não foi possível iniciar o checkout.' });
-    } finally {
-      setCheckoutBusy(null);
-    }
-  }
-  const [accountDraft, setAccountDraft] = useState({
-    name: '',
-    type: 'BANK',
-    initialBalance: '',
-  });
-  const [subscriptionDraft, setSubscriptionDraft] = useState({
-    studentId: '',
-    planName: '',
-    amount: '',
-    nextBillingAt: '',
-  });
-  const [chargeDraft, setChargeDraft] = useState({
-    studentId: '',
-    amount: '',
-    dueDate: '',
-    paymentMethod: 'PIX',
-  });
-
-  const overdueIds = useMemo(
-    () => new Set(overdueCharges.map((charge) => charge.id)),
-    [overdueCharges],
-  );
-
-  const paidIncome = useMemo(
-    () => transactions
-      .filter((transaction) => transaction.status === 'PAID' && transaction.type === 'INCOME')
-      .reduce((sum, transaction) => sum + Number(transaction.amount ?? 0), 0),
-    [transactions],
-  );
-
-  const pendingAmount = useMemo(
-    () => charges
-      .filter((charge) => charge.status === 'PENDING')
-      .reduce((sum, charge) => sum + Number(charge.amount ?? 0), 0),
-    [charges],
-  );
-
-  const overdueAmount = useMemo(
-    () => overdueCharges.reduce((sum, charge) => sum + Number(charge.amount ?? 0), 0),
-    [overdueCharges],
-  );
-
-  const activeSubscriptions = useMemo(
-    () => subscriptions.filter((subscription) => subscription.status === 'ACTIVE').length,
-    [subscriptions],
-  );
-
-  const filteredCharges = useMemo(
-    () => charges.filter((charge) => {
-      if (studentFilter && charge.studentId !== studentFilter) return false;
-      if (chargeStatus !== 'ALL' && charge.status !== chargeStatus) return false;
-      return true;
-    }),
-    [chargeStatus, charges, studentFilter],
-  );
-
-  const filteredSubscriptions = useMemo(
-    () => subscriptions.filter((subscription) => {
-      if (studentFilter && subscription.studentId !== studentFilter) return false;
-      if (subscriptionStatus !== 'ALL' && subscription.status !== subscriptionStatus) return false;
-      return true;
-    }),
-    [studentFilter, subscriptionStatus, subscriptions],
-  );
-
-  const filteredTransactions = useMemo(() => {
-    const query = historySearch.trim().toLocaleLowerCase('pt-BR');
-    return transactions.filter((transaction) => {
-      if (studentFilter && transaction.studentId !== studentFilter) return false;
-      if (historyAccount && transaction.accountId !== historyAccount) return false;
-      if (!query) return true;
-      const haystack = [
-        transaction.description,
-        transaction.paymentMethod,
-        transaction.status,
-        transaction.account?.name,
-        transactionStudentName(transaction, students),
-      ].join(' ').toLocaleLowerCase('pt-BR');
-      return haystack.includes(query);
-    });
-  }, [historyAccount, historySearch, studentFilter, students, transactions]);
-
-  const accountInitialBalance = toMinorUnits(accountDraft.initialBalance);
-  const subscriptionAmount = toMinorUnits(subscriptionDraft.amount);
-  const chargeAmount = toMinorUnits(chargeDraft.amount);
-
-  const studentFilterRow = <ScrollView horizontal contentContainerStyle={styles.chipRow}>
-    <Chip label="Todos os alunos" selected={!studentFilter} onPress={() => setStudentFilter('')} />
-    {students.map((student) => <Chip
-      key={student.id}
-      label={studentName(student)}
-      selected={studentFilter === student.id}
-      onPress={() => setStudentFilter(student.id)}
-    />)}
-  </ScrollView>;
-
-  return <View testID="financial-workspace">
-    <View style={styles.restrictedBanner}>
-      <Text style={styles.restrictedTitle}>Financeiro da academia</Text>
-      <Text style={styles.restrictedText}>
-        Área administrativa protegida por reautenticação. Este módulo trata academia → aluno e permanece separado da Assinatura IRON.
-      </Text>
-    </View>
-
-    <View style={styles.kpiGrid}>
-      <View style={styles.kpiCard}>
-        <Text style={styles.kpiLabel}>Recebido no histórico</Text>
-        <Text style={styles.kpiValue}>{money(paidIncome)}</Text>
-        <Text style={styles.kpiMeta}>{transactions.filter((item) => item.status === 'PAID').length} pagamentos</Text>
-      </View>
-      <View style={styles.kpiCard}>
-        <Text style={styles.kpiLabel}>Em aberto</Text>
-        <Text style={styles.kpiValue}>{money(pendingAmount)}</Text>
-        <Text style={styles.kpiMeta}>{charges.filter((item) => item.status === 'PENDING').length} cobranças</Text>
-      </View>
-      <View style={[styles.kpiCard, overdueCharges.length > 0 && styles.kpiAlert]}>
-        <Text style={styles.kpiLabel}>Inadimplência</Text>
-        <Text style={styles.kpiValue}>{money(overdueAmount)}</Text>
-        <Text style={styles.kpiMeta}>{overdueCharges.length} cobranças vencidas</Text>
-      </View>
-      <View style={styles.kpiCard}>
-        <Text style={styles.kpiLabel}>Planos ativos</Text>
-        <Text style={styles.kpiValue}>{activeSubscriptions}</Text>
-        <Text style={styles.kpiMeta}>{subscriptions.length} planos no histórico</Text>
-      </View>
-    </View>
-
-    <ScrollView horizontal contentContainerStyle={styles.tabs}>
-      {[
-        ['overview', 'Visão financeira'],
-        ['charges', 'Cobranças'],
-        ['subscriptions', 'Planos'],
-        ['history', 'Histórico'],
-        ['accounts', 'Contas'],
-      ].map(([id, label]) => <Chip
-        key={id}
-        testID={`financial-tab-${id}`}
-        label={label}
-        selected={tab === id}
-        onPress={() => setTab(id as FinancialTab)}
-      />)}
-    </ScrollView>
-
-    {tab === 'overview' ? <View style={styles.twoColumns}>
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Inadimplência</Text>
-        <Text style={styles.panelSubtitle}>Cobranças vencidas ainda pendentes.</Text>
-        {overdueCharges.length ? overdueCharges.slice(0, 8).map((charge) => <View key={charge.id} style={styles.row}>
-          <View style={styles.rowMain}>
-            <Text style={styles.rowTitle}>{chargeStudentName(charge, students)}</Text>
-            <Text style={styles.rowMeta}>Venceu em {dateLabel(charge.dueDate)} · {money(charge.amount)}</Text>
-          </View>
-          <Text style={styles.badgeAlert}>Em atraso</Text>
-        </View>) : <Text style={styles.empty}>Nenhuma cobrança vencida.</Text>}
-        {overdueCharges.length > 8 ? <Text style={styles.helper}>+ {overdueCharges.length - 8} cobranças em atraso</Text> : null}
-        <TouchableOpacity accessibilityRole="button" onPress={() => { setChargeStatus('PENDING'); setTab('charges'); }}>
-          <Text style={styles.link}>Abrir cobranças</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Pagamentos recentes</Text>
-        <Text style={styles.panelSubtitle}>Histórico financeiro materializado pelo backend.</Text>
-        {transactions.length ? transactions.slice(0, 8).map((transaction) => <View key={transaction.id} style={styles.row}>
-          <View style={styles.rowMain}>
-            <Text style={styles.rowTitle}>{transactionStudentName(transaction, students)}</Text>
-            <Text style={styles.rowMeta}>{transaction.description || 'Recebimento'} · {dateLabel(transaction.paidAt ?? transaction.createdAt)}</Text>
-          </View>
-          <Text style={styles.moneyPositive}>{money(transaction.amount)}</Text>
-        </View>) : <Text style={styles.empty}>Nenhum pagamento registrado.</Text>}
-        <TouchableOpacity accessibilityRole="button" onPress={() => setTab('history')}>
-          <Text style={styles.link}>Ver histórico completo</Text>
-        </TouchableOpacity>
-      </View>
-    </View> : null}
-
-    {tab === 'charges' ? <View style={styles.workspace}>
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Cobranças</Text>
-        <Text style={styles.panelSubtitle}>Filtre, acompanhe vencimentos e registre pagamentos.</Text>
-        {studentFilterRow}
-        <View style={styles.chipRow}>
-          {chargeStatusOptions.map((option) => <Chip
-            key={option.id}
-            label={option.label}
-            selected={chargeStatus === option.id}
-            onPress={() => setChargeStatus(option.id)}
-          />)}
+  const [historyAccount, setHistoryAccount] = useState('');
+  const [planSearch, setPlanSearch] = useState('');
+    // The IRON finance API stores integer minor units (centavos). The user
+    // enters reais; only the exact parser result is submitted to the backend.
+    const initialMinor = brlToMinor(account.initialBalance);
+    const subscriptionMinor = positiveBrlToMinor(studentPlan.amount);
+    const chargeMinor = positiveBrlToMinor(charge.amount);
+    const subscriptionDate = studentPlan.nextBillingAt.trim()
+      ? financialDateIso(studentPlan.nextBillingAt) : undefined;
+    const dueDate = financialDateIso(charge.dueDate);
+    const accountValid = !!account.name.trim() && initialMinor !== null;
+    const subscriptionValid = !!selectedFinancialStudent && !!studentPlan.planName.trim() &&
+      subscriptionMinor !== null && (!studentPlan.nextBillingAt.trim() || !!subscriptionDate);
+    const chargeValid = !!selectedFinancialStudent && chargeMinor !== null && !!dueDate;
+    return <View testID="financial-workspace">
+      <AcademyFinanceOverview charges={charges} accounts={accounts} />
+      {canManageReception ? <ReceptionDeskAdmin accounts={accounts} /> : null}
+      <Section title="Contas financeiras" subtitle="Caixa e contas pertencem somente à academia; cobrança da FM Tecnologia é gerida no FM Command.">
+        <View style={styles.form}>
+          <Field testID="finance-account-name" label="Nome da conta" value={account.name}
+            onChangeText={(name) => setAccount((current) => ({ ...current, name }))} />
+          <View><Text style={styles.label}>Tipo de conta</Text>
+            <Chips rows={ACCOUNT_TYPES} selected={account.type} onSelect={(type) => setAccount((current) => ({ ...current, type }))} /></View>
+          <Field testID="finance-account-balance" label="Saldo inicial (R$)" value={account.initialBalance}
+            onChangeText={(initialBalance) => setAccount((current) => ({ ...current, initialBalance }))} />
         </View>
-        <Text style={styles.fieldLabel}>Conta para receber pagamento</Text>
-        <ScrollView horizontal contentContainerStyle={styles.chipRow}>
-          {accounts.map((account) => <Chip
-            key={account.id}
-            label={account.name ?? account.type ?? 'Conta'}
-            selected={selectedPaymentAccount === account.id}
-            onPress={() => setSelectedPaymentAccount(account.id)}
-          />)}
-        </ScrollView>
-        <Field label="Meio de pagamento" value={paymentMethod} onChangeText={setPaymentMethod} />
-
-        {filteredCharges.length ? filteredCharges.map((charge) => {
-          const overdue = overdueIds.has(charge.id);
-          return <View key={charge.id} style={styles.chargeCard}>
-            <View style={styles.row}>
-              <View style={styles.rowMain}>
-                <Text style={styles.rowTitle}>{chargeStudentName(charge, students)}</Text>
-                <Text style={styles.rowMeta}>
-                  Vencimento {dateLabel(charge.dueDate)} · {charge.paymentMethod || 'Meio não informado'}
-                </Text>
-              </View>
-              <View style={styles.amountBlock}>
-                <Text style={styles.amount}>{money(charge.amount)}</Text>
-                <Text style={overdue ? styles.badgeAlert : styles.badge}>
-                  {overdue ? 'Em atraso' : (chargeStatusLabels[charge.status] ?? charge.status)}
-                </Text>
-              </View>
-            </View>
-            {charge.status !== 'PAID' && charge.status !== 'CANCELED' && charge.status !== 'REFUNDED' ? <PrimaryButton
-              testID={`financial-pay-${charge.id}`}
-              label={saving ? 'Registrando…' : 'Registrar pagamento'}
-              disabled={saving || !selectedPaymentAccount}
-              onPress={() => {
-                void onPayCharge(charge.id, {
-                  accountId: selectedPaymentAccount,
-                  ...(paymentMethod.trim() ? { paymentMethod: paymentMethod.trim() } : {}),
-                });
-              }}
-            /> : null}
-            {(charge.status === 'PENDING' || charge.status === 'FAILED') && onCreatePaymentSession ? <>
-              <PrimaryButton
-                testID={`financial-checkout-${charge.id}`}
-                label={checkoutBusy === charge.id ? 'Preparando pagamento…' : 'Gerar link ou Pix'}
-                disabled={saving || checkoutBusy !== null}
-                onPress={() => { void createCheckout(charge.id); }}
-              />
-              <Text style={styles.helper}>Exige um provedor de pagamentos configurado pela academia. Não confirma recebimento automaticamente.</Text>
-            </> : null}
-            {checkoutError && checkoutError.chargeId === charge.id ? <Text testID="financial-checkout-error" style={styles.badgeAlert}>{checkoutError.message}</Text> : null}
-            {checkoutResult && checkoutResult.chargeId === charge.id ? <View testID="financial-checkout-result">
-              <Text style={styles.rowMeta}>Sessão de pagamento criada no provedor. Aguarde a confirmação financeira canônica.</Text>
-              {checkoutResult.checkoutUrl ? <TouchableOpacity
-                testID="financial-checkout-open"
-                accessibilityRole="button"
-                onPress={() => {
-                  const url = checkoutResult.checkoutUrl;
-                  if (url) void Linking.openURL(url).catch(() => setCheckoutError({ chargeId: charge.id, message: 'Não foi possível abrir o link do checkout.' }));
-                }}
-              ><Text style={styles.link}>Abrir link seguro de pagamento</Text></TouchableOpacity> : null}
-              {checkoutResult.pixQrCode ? <Text selectable style={styles.rowMeta}>Pix copia e cola: {checkoutResult.pixQrCode}</Text> : null}
-              {checkoutResult.expiresAt ? <Text style={styles.rowMeta}>Validade: {dateLabel(checkoutResult.expiresAt)}</Text> : null}
-            </View> : null}
-          </View>;
-        }) : <Text style={styles.empty}>Nenhuma cobrança encontrada.</Text>}
-      </View>
-
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Nova cobrança</Text>
-        <Text style={styles.panelSubtitle}>Crie uma cobrança para um aluno da academia.</Text>
-        <Text style={styles.fieldLabel}>Aluno</Text>
-        <View style={styles.chipRow}>
-          {students.map((student) => <Chip
-            key={student.id}
-            label={studentName(student)}
-            selected={chargeDraft.studentId === student.id}
-            onPress={() => setChargeDraft((current) => ({ ...current, studentId: student.id }))}
-          />)}
-        </View>
-        <Field label="Valor (R$)" value={chargeDraft.amount} numeric onChangeText={(amount) => setChargeDraft((current) => ({ ...current, amount }))} placeholder="149,90" />
-        <Field label="Vencimento" value={chargeDraft.dueDate} onChangeText={(dueDate) => setChargeDraft((current) => ({ ...current, dueDate }))} placeholder="AAAA-MM-DD" />
-        <Field label="Meio de pagamento" value={chargeDraft.paymentMethod} onChangeText={(paymentMethodValue) => setChargeDraft((current) => ({ ...current, paymentMethod: paymentMethodValue }))} />
-        <PrimaryButton
-          testID="financial-create-charge"
-          label={saving ? 'Salvando…' : 'Criar cobrança'}
-          disabled={saving || !chargeDraft.studentId || chargeAmount === null || chargeAmount <= 0 || !chargeDraft.dueDate.trim()}
+        {initialMinor === null ? <Text testID="finance-account-invalid" style={styles.error}>Informe o saldo inicial em reais (ex.: 0 ou 100,00), sem valor negativo.</Text> : null}
+        <Button testID="finance-create-account" label="Criar conta" disabled={saving || !accountValid}
           onPress={() => {
-            if (chargeAmount === null) return;
-            void onCreateCharge({
-              studentId: chargeDraft.studentId,
-              amount: chargeAmount,
-              dueDate: chargeDraft.dueDate.trim(),
-              ...(chargeDraft.paymentMethod.trim() ? { paymentMethod: chargeDraft.paymentMethod.trim() } : {}),
-            });
-          }}
-        />
-      </View>
-    </View> : null}
-
-    {tab === 'subscriptions' ? <View style={styles.workspace}>
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Planos dos alunos</Text>
-        <Text style={styles.panelSubtitle}>Acompanhe situação, valor e próxima cobrança.</Text>
-        {studentFilterRow}
-        <View style={styles.chipRow}>
-          {subscriptionStatusOptions.map((option) => <Chip
-            key={option.id}
-            label={option.label}
-            selected={subscriptionStatus === option.id}
-            onPress={() => setSubscriptionStatus(option.id)}
-          />)}
+            if (initialMinor === null) return;
+            void mutate(() => api('/financial/accounts', undefined, {
+              method: 'POST',
+              body: JSON.stringify({ name: account.name.trim(), type: account.type.trim(), initialBalance: initialMinor }),
+            }), () => setAccount({ name: '', type: 'CASH', initialBalance: '0' }));
+          }} />
+        {accounts.length ? accounts.map((item: any) => <View key={item.id} style={styles.row}>
+          <Text style={styles.rowTitle}>{item.name ?? 'Conta financeira'}</Text>
+          <Text style={styles.muted}>{accountTypeLabel(item.type)} · Saldo inicial: {brlFromMinor(item.initialBalance)} · {item.active === false ? 'Inativa' : 'Ativa'}</Text>
+        </View>) : <Text style={styles.muted}>Nenhuma conta cadastrada.</Text>}
+        <Text style={styles.label}>Conta para registrar recebimentos</Text>
+        <Chips rows={accounts.filter((item: any) => item.active !== false)} selected={selectedAccount} onSelect={setSelectedAccount} />
+      </Section>
+      <Section title="Assinatura e cobranças do aluno"
+        subtitle="Academia → aluno. Informe valores em reais; o IRON registra os centavos exatos. Não é a assinatura SaaS da FM.">
+        <Text style={styles.label}>Aluno</Text>
+        <Chips rows={students} selected={selectedFinancialStudent} onSelect={setSelectedFinancialStudent} />
+        <View style={styles.form}>
+          <Field testID="finance-plan-name" label="Nome do plano" value={studentPlan.planName}
+            onChangeText={(planName) => setStudentPlan((v) => ({ ...v, planName }))} />
+          <Field testID="finance-subscription-amount" label="Mensalidade ou valor do plano (R$)" value={studentPlan.amount}
+            onChangeText={(amount) => setStudentPlan((v) => ({ ...v, amount }))} />
+          <Field testID="finance-subscription-date" label="Próxima cobrança (AAAA-MM-DD, opcional)" value={studentPlan.nextBillingAt}
+            onChangeText={(nextBillingAt) => setStudentPlan((v) => ({ ...v, nextBillingAt }))} />
         </View>
-        {filteredSubscriptions.length ? filteredSubscriptions.map((subscription) => <View key={subscription.id} style={styles.row}>
-          <View style={styles.rowMain}>
-            <Text style={styles.rowTitle}>{subscription.student?.user?.name ?? chargeStudentName(subscription, students)}</Text>
-            <Text style={styles.rowMeta}>
-              {subscription.planName} · próxima cobrança {dateLabel(subscription.nextBillingAt)}
-            </Text>
-          </View>
-          <View style={styles.amountBlock}>
-            <Text style={styles.amount}>{money(subscription.amount)}</Text>
-            <Text style={subscription.status === 'PAST_DUE' ? styles.badgeAlert : styles.badge}>
-              {subscriptionStatusLabels[subscription.status] ?? subscription.status}
-            </Text>
-          </View>
-        </View>) : <Text style={styles.empty}>Nenhum plano encontrado.</Text>}
-      </View>
-
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Novo plano do aluno</Text>
-        <Text style={styles.panelSubtitle}>Vincule um plano financeiro ao aluno.</Text>
-        <Text style={styles.fieldLabel}>Aluno</Text>
-        <View style={styles.chipRow}>
-          {students.map((student) => <Chip
-            key={student.id}
-            label={studentName(student)}
-            selected={subscriptionDraft.studentId === student.id}
-            onPress={() => setSubscriptionDraft((current) => ({ ...current, studentId: student.id }))}
-          />)}
-        </View>
-        <Field label="Nome do plano" value={subscriptionDraft.planName} onChangeText={(planName) => setSubscriptionDraft((current) => ({ ...current, planName }))} placeholder="Plano mensal" />
-        <Field label="Valor (R$)" value={subscriptionDraft.amount} numeric onChangeText={(amount) => setSubscriptionDraft((current) => ({ ...current, amount }))} placeholder="149,90" />
-        <Field label="Próxima cobrança" value={subscriptionDraft.nextBillingAt} onChangeText={(nextBillingAt) => setSubscriptionDraft((current) => ({ ...current, nextBillingAt }))} placeholder="AAAA-MM-DD" />
-        <PrimaryButton
-          testID="financial-create-subscription"
-          label={saving ? 'Salvando…' : 'Criar plano do aluno'}
-          disabled={saving || !subscriptionDraft.studentId || !subscriptionDraft.planName.trim() || subscriptionAmount === null || subscriptionAmount <= 0}
+        {studentPlan.amount.trim() && subscriptionMinor === null ?
+          <Text testID="finance-subscription-invalid" style={styles.error}>Informe um valor positivo em reais, por exemplo 149,90.</Text> : null}
+        {studentPlan.nextBillingAt.trim() && !subscriptionDate ?
+          <Text testID="finance-subscription-date-invalid" style={styles.error}>Informe uma data real no formato AAAA-MM-DD.</Text> : null}
+        <Button testID="finance-create-subscription" label="Criar assinatura do aluno"
+          disabled={saving || !subscriptionValid}
           onPress={() => {
-            if (subscriptionAmount === null) return;
-            void onCreateSubscription({
-              studentId: subscriptionDraft.studentId,
-              planName: subscriptionDraft.planName.trim(),
-              amount: subscriptionAmount,
-              ...(subscriptionDraft.nextBillingAt.trim() ? { nextBillingAt: subscriptionDraft.nextBillingAt.trim() } : {}),
-            });
-          }}
-        />
-      </View>
-    </View> : null}
-
-    {tab === 'history' ? <View style={styles.panel}>
-      <Text style={styles.panelTitle}>Histórico financeiro</Text>
-      <Text style={styles.panelSubtitle}>Pagamentos e transações do financeiro da academia.</Text>
-      {studentFilterRow}
-      <ScrollView horizontal contentContainerStyle={styles.chipRow}>
-        <Chip label="Todas as contas" selected={!historyAccount} onPress={() => setHistoryAccount('')} />
-        {accounts.map((account) => <Chip
-          key={account.id}
-          label={account.name ?? account.type ?? 'Conta'}
-          selected={historyAccount === account.id}
-          onPress={() => setHistoryAccount(account.id)}
-        />)}
-      </ScrollView>
-      <Field label="Buscar no histórico" value={historySearch} onChangeText={setHistorySearch} placeholder="Aluno, descrição, conta ou meio de pagamento" />
-      {filteredTransactions.length ? filteredTransactions.map((transaction) => <View key={transaction.id} style={styles.row}>
-        <View style={styles.rowMain}>
-          <Text style={styles.rowTitle}>{transaction.description || 'Transação financeira'}</Text>
-          <Text style={styles.rowMeta}>
-            {transactionStudentName(transaction, students)} · {transaction.account?.name ?? 'Sem conta'} · {dateLabel(transaction.paidAt ?? transaction.createdAt)}
-          </Text>
-          <Text style={styles.rowMeta}>{transaction.paymentMethod || 'Meio não informado'} · {transactionStatusLabels[transaction.status] ?? transaction.status}</Text>
+            if (!subscriptionValid || subscriptionMinor === null) return;
+            void mutate(() => api('/financial/subscriptions', undefined, {
+              method: 'POST',
+              body: JSON.stringify({
+                studentId: selectedFinancialStudent, planName: studentPlan.planName.trim(),
+                amount: subscriptionMinor, ...(subscriptionDate ? { nextBillingAt: subscriptionDate } : {}),
+              }),
+            }));
+          }} />
+        <View style={styles.form}>
+          <Field testID="finance-charge-amount" label="Valor da cobrança (R$)" value={charge.amount}
+            onChangeText={(amount) => setCharge((v) => ({ ...v, amount }))} />
+          <Field testID="finance-charge-due" label="Vencimento (AAAA-MM-DD)" value={charge.dueDate}
+            onChangeText={(dueDateInput) => setCharge((v) => ({ ...v, dueDate: dueDateInput }))} />
+          <Field label="Meio previsto (opcional)" value={charge.paymentMethod}
+            onChangeText={(paymentMethod) => setCharge((v) => ({ ...v, paymentMethod }))} />
         </View>
-        <Text style={transaction.type === 'EXPENSE' ? styles.moneyNegative : styles.moneyPositive}>
-          {transaction.type === 'EXPENSE' ? '− ' : '+ '}{money(transaction.amount)}
-        </Text>
-      </View>) : <Text style={styles.empty}>Nenhuma transação encontrada.</Text>}
-    </View> : null}
-
-    {tab === 'accounts' ? <View style={styles.workspace}>
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Contas financeiras</Text>
-        <Text style={styles.panelSubtitle}>Contas disponíveis para registrar recebimentos da academia.</Text>
-        {accounts.length ? accounts.map((account) => {
-          const accountTotal = transactions
-            .filter((transaction) => transaction.accountId === account.id && transaction.status === 'PAID')
-            .reduce((sum, transaction) => sum + (transaction.type === 'EXPENSE' ? -Number(transaction.amount ?? 0) : Number(transaction.amount ?? 0)), 0);
-          const current = Number(account.initialBalance ?? 0) + accountTotal;
-          return <View key={account.id} style={styles.row}>
-            <View style={styles.rowMain}>
-              <Text style={styles.rowTitle}>{account.name}</Text>
-              <Text style={styles.rowMeta}>{account.type} · saldo inicial {money(account.initialBalance)}</Text>
-            </View>
-            <Text style={styles.amount}>{money(current)}</Text>
-          </View>;
-        }) : <Text style={styles.empty}>Nenhuma conta financeira.</Text>}
-      </View>
-
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Nova conta</Text>
-        <Text style={styles.panelSubtitle}>Cadastre uma conta operacional da academia.</Text>
-        <Field label="Nome da conta" value={accountDraft.name} onChangeText={(name) => setAccountDraft((current) => ({ ...current, name }))} placeholder="Conta principal" />
-        <Field label="Tipo" value={accountDraft.type} onChangeText={(type) => setAccountDraft((current) => ({ ...current, type }))} placeholder="BANK" />
-        <Field label="Saldo inicial (R$)" value={accountDraft.initialBalance} numeric onChangeText={(initialBalance) => setAccountDraft((current) => ({ ...current, initialBalance }))} placeholder="0,00" />
-        <PrimaryButton
-          testID="financial-create-account"
-          label={saving ? 'Salvando…' : 'Criar conta'}
-          disabled={saving || !accountDraft.name.trim() || accountInitialBalance === null}
+        {charge.amount.trim() && chargeMinor === null ?
+          <Text testID="finance-charge-invalid" style={styles.error}>Informe o valor positivo em reais (ex.: 99,90).</Text> : null}
+        {charge.dueDate.trim() && !dueDate ?
+          <Text testID="finance-charge-date-invalid" style={styles.error}>Vencimento inválido. Utilize AAAA-MM-DD.</Text> : null}
+        <Button testID="finance-create-charge" secondary label="Criar cobrança"
+          disabled={saving || !chargeValid}
           onPress={() => {
-            if (accountInitialBalance === null) return;
-            void onCreateAccount({
-              name: accountDraft.name.trim(),
-              type: accountDraft.type.trim() || 'BANK',
-              initialBalance: accountInitialBalance,
-            });
-          }}
-        />
-      </View>
-    </View> : null}
-  </View>;
+            if (!chargeValid || chargeMinor === null || !dueDate) return;
+            void mutate(() => api('/financial/charges', undefined, {
+              method: 'POST',
+              body: JSON.stringify({
+                studentId: selectedFinancialStudent, amount: chargeMinor, dueDate,
+                ...(charge.paymentMethod.trim() ? { paymentMethod: charge.paymentMethod.trim() } : {}),
+              }),
+            }));
+          }} />
+      </Section>
+      <AcademyChargesPanel charges={charges} accounts={accounts} selectedAccountId={selectedAccount}
+        onUpdated={() => { void onUpdated(); }}
+        saving={saving}
+        onPay={(chargeId, accountId, paymentMethod) => {
+          void mutate(() => api('/financial/charges/' + encodeURIComponent(chargeId) + '/pay', undefined, {
+            method: 'PATCH', body: JSON.stringify({ accountId, paymentMethod }),
+          }));
+        }} />
+      <Section title="Planos dos alunos" subtitle="Assinaturas da academia, consultadas na fonte canônica.">
+        <Field label="Buscar plano ou aluno" testID="finance-subscription-search" value={planSearch} onChangeText={setPlanSearch} />
+        {subscriptions.filter(row => [row.planName, studentLabel(row, students)].join(' ').toLocaleLowerCase('pt-BR').includes(planSearch.trim().toLocaleLowerCase('pt-BR'))).map(row =>
+          <View key={row.id} testID={'finance-subscription-row-' + row.id} style={styles.row}>
+            <Text style={styles.rowTitle}>{row.planName || 'Plano do aluno'}</Text>
+            <Text style={styles.muted}>{studentLabel(row, students)} · {brlFromMinor(row.amount)} · {financeStatus(row.status)}</Text>
+            <Text style={styles.muted}>Próxima cobrança: {financeDate(row.nextBillingAt)}</Text>
+          </View>)}
+        {!subscriptions.length ? <Text style={styles.muted}>Nenhuma assinatura cadastrada.</Text> : null}
+      </Section>
+      <Section title="Histórico financeiro" subtitle="Até 500 lançamentos retornados pela consulta canônica. Os filtros abaixo atuam nesses registros; não representam o total histórico da academia.">
+        <Field label="Buscar lançamento" testID="finance-history-search" value={historySearch} onChangeText={setHistorySearch} />
+        <Chips rows={[{id: '', name: 'Todas as contas'}, ...accounts]} selected={historyAccount} onSelect={setHistoryAccount} />
+        {transactions.filter(row => (!historyAccount || row.accountId === historyAccount) &&
+          [row.description, studentLabel(row, students), row.account?.name].join(' ').toLocaleLowerCase('pt-BR').includes(historySearch.trim().toLocaleLowerCase('pt-BR'))).map(row =>
+          <View key={row.id} testID={'finance-transaction-row-' + row.id} style={styles.row}>
+            <Text style={styles.rowTitle}>{row.description || 'Lançamento financeiro'}</Text>
+            <Text style={styles.muted}>{row.account?.name || 'Conta não informada'} · {financeDate(row.paidAt ?? row.createdAt)} · {financeStatus(row.status)}</Text>
+            <Text style={styles.muted}>{row.type === 'INCOME' ? 'Receita' : row.type === 'EXPENSE' ? 'Despesa' : 'Movimentação'} · {brlFromMinor(row.amount)}</Text>
+          </View>)}
+        {!transactions.length ? <Text style={styles.muted}>Nenhum lançamento retornado.</Text> : null}
+      </Section>
+    </View>;
 }
 
 const styles = StyleSheet.create({
-  restrictedBanner: { backgroundColor: '#121719', borderWidth: 1, borderColor: '#1E4F34', borderRadius: 12, padding: 11, marginBottom: 8 },
-  restrictedTitle: { color: '#EEF1F5', fontSize: 14, fontWeight: '900' },
-  restrictedText: { color: '#A1A6AE', fontSize: 11, lineHeight: 16, marginTop: 3 },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  kpiCard: { flexGrow: 1, flexBasis: 220, minWidth: 180, backgroundColor: '#0F0F12', borderWidth: 1, borderColor: '#24262B', borderRadius: 12, padding: 11 },
-  kpiAlert: { borderColor: '#7f2d3a', backgroundColor: '#1a1018' },
-  kpiLabel: { color: '#A1A6AE', fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
-  kpiValue: { color: '#EEF1F5', fontSize: 21, fontWeight: '900', marginTop: 5 },
-  kpiMeta: { color: '#828A91', fontSize: 12, marginTop: 3 },
-  tabs: { flexDirection: 'row', gap: 6, paddingBottom: 8 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: 5 },
-  chip: { backgroundColor: '#08080A', borderWidth: 1, borderColor: '#292C31', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  chipActive: { backgroundColor: '#12271B', borderColor: '#2BF47A' },
-  chipText: { color: '#AAB5B0', fontSize: 12, fontWeight: '800' },
-  chipTextActive: { color: '#EEF1F5' },
-  twoColumns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  workspace: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' },
-  panel: { flexGrow: 1, flexBasis: 410, minWidth: 300, backgroundColor: '#0F0F12', borderWidth: 1, borderColor: '#24262B', borderRadius: 12, padding: 11 },
-  panelTitle: { color: '#EEF1F5', fontSize: 15, fontWeight: '900' },
-  panelSubtitle: { color: '#A1A6AE', fontSize: 12, lineHeight: 17, marginTop: 2, marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderTopColor: '#1B2420', paddingVertical: 8 },
-  rowMain: { flex: 1, minWidth: 0 },
-  rowTitle: { color: '#DDE3E4', fontSize: 12, fontWeight: '900' },
-  rowMeta: { color: '#9299A1', fontSize: 11, lineHeight: 15, marginTop: 2 },
-  amountBlock: { alignItems: 'flex-end', gap: 3 },
-  amount: { color: '#EEF1F5', fontSize: 12, fontWeight: '900' },
-  moneyPositive: { color: '#7DFFB1', fontSize: 12, fontWeight: '900' },
-  moneyNegative: { color: '#fecaca', fontSize: 12, fontWeight: '900' },
-  badge: { color: '#7DFFB1', backgroundColor: '#142018', borderWidth: 1, borderColor: '#1E4F34', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, fontSize: 11, fontWeight: '800' },
-  badgeAlert: { color: '#fecaca', backgroundColor: '#2b1015', borderWidth: 1, borderColor: '#7f2d3a', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, fontSize: 11, fontWeight: '800' },
-  field: { marginTop: 7 },
-  fieldLabel: { color: '#A1A6AE', fontSize: 12, fontWeight: '800', marginBottom: 4, marginTop: 5 },
-  input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
-  primaryButton: { minHeight: 40, alignSelf: 'flex-start', justifyContent: 'center', backgroundColor: '#19B95D', borderRadius: 9, paddingHorizontal: 13, paddingVertical: 9, marginTop: 8 },
-  primaryButtonText: { color: '#ffffff', fontSize: 13, fontWeight: '900' },
-  disabled: { opacity: 0.42 },
-  empty: { color: '#828A91', fontSize: 12, paddingVertical: 10 },
-  helper: { color: '#9299A1', fontSize: 11, marginTop: 5 },
-  link: { color: '#56EC95', fontSize: 12, fontWeight: '900', marginTop: 8 },
-  chargeCard: { backgroundColor: '#08080A', borderWidth: 1, borderColor: '#24262B', borderRadius: 10, paddingHorizontal: 9, paddingBottom: 8, marginTop: 6 },
+  section: { padding: 16, marginBottom: 12 },
+  sectionTitle: { color: tokens.text, fontSize: 15, fontWeight: '800', marginBottom: 6 },
+  sectionBody: { marginTop: 8 },
+  row: { padding: 12, marginBottom: 0 },
+  rowTitle: { color: tokens.text, fontWeight: '700', marginBottom: 4 },
+  muted: { color: '#c0ccda', fontSize: 14, lineHeight: 21 },
+  form: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginVertical: 10 },
+  fieldWrap: { minWidth: 180, flexGrow: 1, flexBasis: 210 },
+  label: { color: '#c0ccda', fontSize: 13, fontWeight: '700', marginBottom: 5 },
+  input: { minHeight: 44, color: tokens.text, backgroundColor: tokens.surfaceAlt, borderWidth: 1, borderColor: tokens.borderStrong, borderRadius: layout.radii.input, padding: 10 },
+  button: { minHeight: 44, alignSelf: 'flex-start', backgroundColor: tokens.accent, borderRadius: layout.radii.button, paddingHorizontal: 16, paddingVertical: 10, marginTop: 4, justifyContent: 'center' },
+  secondary: { backgroundColor: tokens.surfaceAlt, borderWidth: 1, borderColor: tokens.borderStrong },
+  buttonText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  buttonTextOnAccent: { color: '#04140b' },
+  disabled: { opacity: 0.45 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 10 },
+  chip: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: tokens.borderStrong, backgroundColor: tokens.surfaceAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chipActive: { backgroundColor: tokens.accentSoft, borderColor: tokens.accent },
+  chipText: { color: '#cbd5e1', fontSize: 12 },
+  chipTextActive: { color: '#2BF47A', fontWeight: '700' },
+  error: { color: '#fca5a5', backgroundColor: '#301215', padding: 10, borderRadius: 8, marginBottom: 10 },
 });

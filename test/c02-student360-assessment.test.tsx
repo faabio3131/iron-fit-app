@@ -55,7 +55,7 @@ test('C02 Alunos 360 shows canonical profile, assessments, bookings and permitte
 
 test('C02 owner finance is requested only with verified step-up flag; reception gets no workouts or financial queries', async () => {
   const view = render(<Student360Panel students={students}
-    canReadWorkouts={false} canReadAccess canReadFinance canEditConsents />);
+    canReadWorkouts={false} canReadAssessments canReadAccess canReadFinance canEditConsents />);
   fireEvent.press(view.getByTestId('student360-select-student-a'));
   await waitFor(() => expect(view.getByText('Plano e financeiro da academia')).toBeTruthy());
   expect(view.getByText(/Premium · Ativo/)).toBeTruthy();
@@ -70,6 +70,8 @@ test('C02 owner finance is requested only with verified step-up flag; reception 
     canReadWorkouts={false} canReadAccess canReadFinance={false} canEditConsents />);
   fireEvent.press(reception.getByTestId('student360-select-student-a'));
   await waitFor(() => expect(reception.getByText('Credenciais de acesso')).toBeTruthy());
+  expect(reception.queryByText('Avaliações e evolução')).toBeNull();
+  expect(mockApi).not.toHaveBeenCalledWith('/students/student-a/assessments');
   expect(mockApi.mock.calls.some(([p]) => String(p).startsWith('/financial/'))).toBe(false);
   expect(mockApi).not.toHaveBeenCalledWith('/students/student-a/workouts');
   expect(mockApi).not.toHaveBeenCalledWith('/students/student-a/workout-executions');
@@ -107,7 +109,7 @@ test('C02 Evolução compares two real measurements and stops invalid percentage
   expect(JSON.parse(write[2].body)).toEqual({ weight: 70.5 });
 });
 
-test('C02 assessments restricted to read-only for reception', async () => {
+test('C02 read-only presentation for an authorized clinical user without creation permission', async () => {
   const view = render(<AssessmentEvolutionPanel students={students} canCreate={false} />);
   fireEvent.press(view.getByTestId('assessment-select-student-a'));
   await waitFor(() => expect(view.getByText(/Melhora de força/)).toBeTruthy());

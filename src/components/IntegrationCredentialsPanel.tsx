@@ -252,6 +252,10 @@ export function IntegrationCredentialsPanel({
   const [replacementSecret, setReplacementSecret] = useState('');
   const [actionStepUp, setActionStepUp] = useState<StepUp>(EMPTY_STEP);
   const [loading, setLoading] = useState(true);
+  const [dataReady, setDataReady] = useState(false);
+  const ready = useRef(false);
+  const readEpoch = useRef(0);
+  const mutationInFlight = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -269,6 +273,9 @@ export function IntegrationCredentialsPanel({
   const oauthMode = !!selectedProvider?.supportsOAuth && authModel === 'OAUTH2';
 
   const load = useCallback(async () => {
+    const epoch = ++readEpoch.current;
+    ready.current = false;
+    setDataReady(false);
     setLoading(true);
     setError('');
     try {
@@ -276,22 +283,40 @@ export function IntegrationCredentialsPanel({
         api('/integrations/providers'),
         api('/integrations/connections'),
       ]);
-      const catalogProviders = Array.isArray(catalog?.providers) ? catalog.providers : [];
+      if (epoch !== readEpoch.current) return;
+      if (!Array.isArray(catalog?.providers) || !['DEV', 'HOMOLOG', 'PROD'].includes(catalog?.environment) || !Array.isArray(current)) {
+        throw new Error('O servidor retornou dados inválidos de integrações.');
+      }
+      const catalogProviders: Provider[] = catalog.providers;
       const nextProviders = commercialProviders(catalogProviders);
       setProviders(nextProviders);
-      setEnvironment(typeof catalog?.environment === 'string' ? catalog.environment : '');
-      setConnections(Array.isArray(current) ? current : []);
-      if (!selectedProviderRef.current && nextProviders.length > 0) {
+      setEnvironment(catalog.environment);
+      setConnections(current);
+      const previous = nextProviders.find(provider => provider.providerCode === selectedProviderRef.current);
+      if (!previous) {
         const first = nextProviders[0];
-        selectedProviderRef.current = first.providerCode;
-        setSelectedProviderCode(first.providerCode);
-        setAuthModel(first.authModels?.[0] ?? '');
-        setCapabilities(commercialCapabilities(first));
+        selectedProviderRef.current = first?.providerCode ?? '';
+        setSelectedProviderCode(first?.providerCode ?? '');
+        setAuthModel(first?.authModels?.[0] ?? '');
+        setCapabilities(first ? commercialCapabilities(first) : []);
+        setPublicConfigRows([{ id: rowId(), key: '', value: '' }]);
+        setSecret(''); setStepUp(EMPTY_STEP);
+      } else {
+        setAuthModel(model => previous.authModels.includes(model) ? model : previous.authModels[0] ?? '');
+        setCapabilities(values => values.filter(value => commercialCapabilities(previous).includes(value)));
       }
-    } catch (reason) {
-      setError(errorMessage(reason));
+      ready.current = true;
+      setDataReady(true);
+    } catch {
+      if (epoch !== readEpoch.current) return;
+      // Never present a stale/failed read as an empty or current integration list.
+      setProviders([]); setConnections([]); setEnvironment('');
+      setSecret(''); setStepUp(EMPTY_STEP);
+      setReplacementSecret(''); setActionStepUp(EMPTY_STEP);
+      setAction(''); setSelectedConnectionId('');
+      setError('Não foi possível confirmar as integrações da academia. Atualize a consulta.');
     } finally {
-      setLoading(false);
+      if (epoch === readEpoch.current) setLoading(false);
     }
   }, []);
 
@@ -299,10 +324,11 @@ export function IntegrationCredentialsPanel({
     const timer = setTimeout(() => {
       void load();
     }, 0);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); readEpoch.current++; ready.current = false; };
   }, [load]);
 
   function selectProvider(provider: Provider) {
+    if (!ready.current || mutationInFlight.current) return;
     selectedProviderRef.current = provider.providerCode;
     setSelectedProviderCode(provider.providerCode);
     setAuthModel(provider.authModels?.[0] ?? '');
@@ -366,6 +392,7 @@ export function IntegrationCredentialsPanel({
   }
 
   async function createConnection() {
+    if (!ready.current || mutationInFlight.current) return;
     if (!selectedProvider || !authModel || !secret || !stepUp.currentPassword) {
       setError('Preencha provedor, autenticação, credencial e reautenticação.');
       return;
@@ -383,6 +410,7 @@ export function IntegrationCredentialsPanel({
       return;
     }
 
+    mutationInFlight.current = true;
     setSaving(true);
     setError('');
     setNotice('');
@@ -405,11 +433,13 @@ export function IntegrationCredentialsPanel({
     } finally {
       setSecret('');
       setStepUp(EMPTY_STEP);
+      mutationInFlight.current = false;
       setSaving(false);
     }
   }
 
   async function startOAuth() {
+    if (!ready.current || mutationInFlight.current) return;
     if (!selectedProvider || !oauthMode || !stepUp.currentPassword) {
       setError('Selecione o provedor e confirme sua identidade para iniciar o OAuth.');
       return;
@@ -427,6 +457,7 @@ export function IntegrationCredentialsPanel({
       return;
     }
 
+    mutationInFlight.current = true;
     setSaving(true);
     setError('');
     setNotice('');
@@ -452,6 +483,8 @@ export function IntegrationCredentialsPanel({
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
+      setSecret(''); setStepUp(EMPTY_STEP);
+      mutationInFlight.current = false;
       setSaving(false);
     }
   }
@@ -460,6 +493,7 @@ export function IntegrationCredentialsPanel({
     connectionId: string,
     next: 'replace' | 'rotate' | 'verify' | 'revoke',
   ) {
+    if (!ready.current || mutationInFlight.current || !connections.some(connection => connection.id === connectionId)) return;
     setSelectedConnectionId(connectionId);
     setAction(next);
     setReplacementSecret('');
@@ -469,6 +503,8 @@ export function IntegrationCredentialsPanel({
   }
 
   async function executeAction() {
+    if (!ready.current || mutationInFlight.current) return;
+    if (!connections.some(connection => connection.id === selectedConnectionId)) return;
     if (!selectedConnectionId || !action || !actionStepUp.currentPassword) {
       setError('Informe a senha atual para confirmar esta alteração.');
       return;
@@ -478,11 +514,12 @@ export function IntegrationCredentialsPanel({
       return;
     }
 
+    mutationInFlight.current = true;
     setSaving(true);
     setError('');
     setNotice('');
     try {
-      await api(`/integrations/connections/${selectedConnectionId}/${action}`, undefined, {
+      const result = await api(`/integrations/connections/${encodeURIComponent(selectedConnectionId)}/${action}`, undefined, {
         method: 'POST',
         body: JSON.stringify({
           ...stepPayload(actionStepUp),
@@ -491,6 +528,9 @@ export function IntegrationCredentialsPanel({
             : {}),
         }),
       });
+      if (action === 'verify' && (result?.verified !== true || result.id !== selectedConnectionId)) {
+        throw new Error('O servidor não confirmou a verificação do provedor.');
+      }
       setNotice(
         action === 'replace'
           ? 'Credencial substituída no Cofre IRON.'
@@ -508,15 +548,22 @@ export function IntegrationCredentialsPanel({
     } finally {
       setReplacementSecret('');
       setActionStepUp(EMPTY_STEP);
+      mutationInFlight.current = false;
       setSaving(false);
     }
   }
 
-  if (loading) {
+  if (!dataReady) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color="#2BF47A" />
-        <Text style={styles.muted}>Carregando integrações da academia…</Text>
+      <View style={styles.loading} testID="integration-read-gate">
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        {loading ? <>
+          <ActivityIndicator color="#94A3B8" />
+          <Text style={styles.muted}>Carregando integrações da academia…</Text>
+        </> : <>
+          <Text testID="integration-read-error" style={styles.error}>{error}</Text>
+          <ActionButton testID="integration-retry" label="Atualizar consulta" disabled={saving} onPress={() => { void load(); }} />
+        </>}
       </View>
     );
   }
@@ -525,6 +572,7 @@ export function IntegrationCredentialsPanel({
     <View testID="integration-credentials-panel">
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      <ActionButton testID="integration-refresh" label="Atualizar integrações" secondary disabled={saving} onPress={() => { void load(); }} />
 
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
@@ -561,7 +609,7 @@ export function IntegrationCredentialsPanel({
                   testID={`integration-provider-${provider.providerCode}`}
                   style={[styles.providerCard, active && styles.providerCardActive, !availableHere && styles.providerCardDisabled]}
                   onPress={() => selectProvider(provider)}
-                  disabled={!availableHere}
+                  disabled={saving || !availableHere}
                 >
                   <Text style={styles.providerName}>{providerLabel(provider.providerCode)}</Text>
                   <Text style={styles.providerMeta}>
@@ -595,7 +643,8 @@ export function IntegrationCredentialsPanel({
                 accessibilityState={{ selected: authModel === model }}
                 key={model}
                 style={[styles.chip, authModel === model && styles.chipActive]}
-                onPress={() => setAuthModel(model)}
+                disabled={saving}
+                onPress={() => { if (!mutationInFlight.current) { setAuthModel(model); setSecret(''); setStepUp(EMPTY_STEP); } }}
               >
                 <Text style={styles.chipText}>{authModelLabels[model] ?? providerLabel(model)}</Text>
               </TouchableOpacity>
@@ -610,7 +659,8 @@ export function IntegrationCredentialsPanel({
                 accessibilityState={{ selected: capabilities.includes(capability) }}
                 key={capability}
                 style={[styles.chip, capabilities.includes(capability) && styles.chipActive]}
-                onPress={() => toggleCapability(capability)}
+                disabled={saving}
+                onPress={() => { if (!mutationInFlight.current) toggleCapability(capability); }}
               >
                 <Text style={styles.chipText}>{capabilityLabel(capability)}</Text>
               </TouchableOpacity>
@@ -646,7 +696,7 @@ export function IntegrationCredentialsPanel({
               <ActionButton
                 testID="integration-oauth-start"
                 label={saving ? 'Abrindo autorização…' : 'Conectar com OAuth'}
-                disabled={saving || !canStartOAuth || !stepUp.currentPassword || !capabilities.length}
+                disabled={saving || !canStartOAuth || !environmentAllowed || !stepUp.currentPassword || !capabilities.length}
                 onPress={() => { void startOAuth(); }}
               />
             </View>
@@ -863,14 +913,14 @@ const styles = StyleSheet.create({
   providerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 7 },
   providerCard: { flexGrow: 1, flexBasis: 210, minWidth: 190, maxWidth: 330, backgroundColor: '#090C12', borderWidth: 1, borderColor: '#24262B', borderRadius: 11, padding: 10 },
   providerCardActive: { borderColor: '#2BF47A', backgroundColor: '#121719' },
-  providerCardDisabled: { opacity: 0.42 },
+  providerCardDisabled: { opacity: 0.75 },
   providerName: { color: '#EEF1F5', fontSize: 13, fontWeight: '900' },
   providerMeta: { color: '#9299A1', fontSize: 12, lineHeight: 16, marginTop: 3 },
   label: { color: '#A1A6AE', fontSize: 13, lineHeight: 17, fontWeight: '800', marginTop: 8, marginBottom: 5 },
   field: { marginBottom: 7 },
   input: { color: '#EEF1F5', backgroundColor: '#121826', borderWidth: 1, borderColor: '#252A2B', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
-  chip: { minHeight: 36, justifyContent: 'center', backgroundColor: '#090C12', borderWidth: 1, borderColor: '#292C31', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  chip: { minHeight: 44, justifyContent: 'center', backgroundColor: '#090C12', borderWidth: 1, borderColor: '#292C31', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   chipActive: { backgroundColor: '#0d2a1c', borderColor: '#2BF47A' },
   chipText: { color: '#DDE3E4', fontSize: 13, lineHeight: 17, fontWeight: '800' },
   oauthCard: { backgroundColor: '#090C12', borderWidth: 1, borderColor: '#24262B', borderRadius: 11, padding: 10, marginTop: 6 },
@@ -884,7 +934,7 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: '#7f1d1d' },
   buttonTextOnDark: { color: '#ffffff' },
   buttonText: { color: '#04140b', fontWeight: '900', fontSize: 13, lineHeight: 17 },
-  disabled: { opacity: 0.42 },
+  disabled: { opacity: 0.75 },
   connection: { backgroundColor: '#090C12', borderWidth: 1, borderColor: '#24262B', borderRadius: 11, padding: 10, marginTop: 7 },
   connectionHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' },
   connectionCopy: { flex: 1, minWidth: 220 },

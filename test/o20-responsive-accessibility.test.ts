@@ -4,7 +4,7 @@ const read = (path: string) => fs.readFileSync(path, 'utf8');
 
 const webShell = read('src/web/CommercialWebApp.tsx');
 const brand = read('src/components/IronBrand.tsx');
-const schedule = read('src/web/ScheduleWorkspace.tsx');
+const schedule = read('src/components/ScheduleCalendarPanel.tsx') + read('src/components/ScheduleManagementPanel.tsx');
 const creator = read('src/web/CreatorNetworkWorkspace.tsx');
 const entitlements = read('src/web/EntitlementsWorkspace.tsx');
 const communication = read('src/web/CommunicationCenter.tsx');
@@ -34,8 +34,8 @@ test('O20 Web has a compact breakpoint and no rigid 300+px minimum on flexible w
   expect(webShell).toContain("bodyCompact: { flexDirection: 'column' }");
   expect(webShell).toContain("fieldWrap: { minWidth: 180, flexGrow: 1");
   expect(webShell).toContain("contentInner: { padding: 22, width: '100%'");
-  expect(schedule).toContain("dayColumnSingle: { flex: 1, width: '100%', minWidth: 0");
-  expect(schedule).toContain('operationCard: { flexGrow: 1, flexBasis: 380, minWidth: 0');
+  expect(schedule).toContain("dayContent: { width: '100%', minWidth: 0");
+  expect(schedule).toContain("booking: { flexDirection: 'row', flexWrap: 'wrap'");
   expect(creator).toContain('column: { flexGrow: 1, flexBasis: 380, minWidth: 0');
   expect(entitlements).toContain('featureCard: { flexGrow: 1, flexBasis: 390, minWidth: 0');
   expect(communication).toContain('column: { flexGrow: 1, flexBasis: 430, minWidth: 0');
@@ -52,7 +52,8 @@ test('O20 common Web actions and compact selectors have explicit target sizes', 
   expect(communication).toContain('button: { minHeight: 44');
   expect(fiscal).toContain('button: { minHeight: 44');
   expect(entitlements).toContain('button: { minHeight: 44');
-  expect(schedule).toContain('primaryButton: { minHeight: 44');
+  expect(schedule).toContain('action: { minHeight: 44');
+  expect(schedule).toContain('button: { minHeight: 44');
 });
 
 test('O20 Billing and mobile critical touchables expose button semantics', () => {
@@ -73,7 +74,7 @@ test('O20 critical forms expose accessible labels and selected/disabled states',
   expect(privacy).toContain('accessibilityState={{ disabled: !!disabled }}');
   expect(communication).toContain('accessibilityState={{ disabled: !!disabled }}');
   expect(fiscal).toContain('accessibilityState={{ disabled: !!disabled }}');
-  expect(schedule).toContain('accessibilityState={{ selected: mode ===');
+  expect(schedule).toContain('accessibilityState={{ selected: !!selected, disabled: !!disabled }}');
   expect(schedule).toContain('accessibilityState={{ disabled:');
 });
 

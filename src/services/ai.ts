@@ -290,8 +290,13 @@ export async function chatWithWorkoutAssistant(message: string, context: unknown
         : null;
 
     if (reply) return { source: 'ai', message: reply };
-  } catch {
-    // Fail-open by design: the assistant must never block the training experience.
+  } catch (error) {
+    // Keep training usable without representing authorization/quota denials
+    // as a transient provider failure. Do not show upstream error content.
+    const status = (error as { status?: number } | null)?.status;
+    if (status === 401) return { source: 'fallback', message: 'Sua sessão não autoriza o assistente. Entre novamente para continuar.' };
+    if (status === 403) return { source: 'fallback', message: 'Seu perfil ou plano não autoriza este assistente. Continue seguindo a prescrição do instrutor.' };
+    if (status === 429) return { source: 'fallback', message: 'O limite de uso do assistente foi atingido. Aguarde a liberação ou consulte seu plano.' };
   }
 
   return {

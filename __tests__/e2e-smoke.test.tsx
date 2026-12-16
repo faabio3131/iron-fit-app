@@ -75,9 +75,16 @@ function installFetchScenario({
       });
     }
 
-    // JWT identity supplies the roles; /me/profile only enriches the student.
+    // Derive fixture tenant authority from the actual outbound bearer, never
+    // the selected UI scenario. Missing/foreign tokens cannot produce profiles.
+    const headers = init?.headers as Record<string, string> | undefined;
+    const bearer = headers?.Authorization;
+    const authenticatedGymId = bearer === 'Bearer access-gym-a' ? 'gym-a'
+      : bearer === 'Bearer access-gym-b' ? 'gym-b' : null;
+    if (path === '/auth/me' || path.startsWith('/me/')) {
+      if (!authenticatedGymId) return response(401, { message: 'Invalid fixture bearer' });
+    }
     if (path === '/auth/me') {
-      const authenticatedGymId = loginMode === 'multi' ? 'gym-b' : 'gym-a';
       return response(200, {
         id: 'student-1', name: 'Ana Silva', email: 'ana@example.com',
         roles: ['STUDENT'], permissions: [], activeGymId: authenticatedGymId,
@@ -90,8 +97,8 @@ function installFetchScenario({
         id: 'student-1',
         name: 'Ana Silva',
         email: 'ana@example.com',
-        activeGymId: loginMode === 'multi' ? 'gym-b' : 'gym-a',
-        gym: { id: loginMode === 'multi' ? 'gym-b' : 'gym-a', name: loginMode === 'multi' ? 'Unidade Norte' : 'Unidade Centro' },
+        activeGymId: authenticatedGymId,
+        gym: { id: authenticatedGymId, name: authenticatedGymId === 'gym-b' ? 'Unidade Norte' : 'Unidade Centro' },
         goal: 'Hipertrofia',
         level: 'Intermediário',
         status: 'ATIVO',
@@ -162,6 +169,14 @@ describe('student end-to-end smoke journey', () => {
       .filter(([input]) => String(input).endsWith('/auth/login'))
       .map(([, init]) => JSON.parse(String(init?.body ?? '{}')));
     expect(loginBodies).toEqual(expect.arrayContaining([expect.objectContaining({ gymId: 'gym-b' })]));
+    for (const path of ['/auth/me','/me/profile']) {
+      const calls = fetchMock.mock.calls.filter(([input]) => String(input).endsWith(path));
+      expect(calls.length).toBeGreaterThan(0);
+      for (const [, init] of calls) expect((init?.headers as Record<string,string>)?.Authorization).toBe('Bearer access-gym-b');
+    }
+    expect((await fetchMock(API_ROOT+'/me/profile', {headers:{Authorization:'Bearer access-gym-a'}})).status).toBe(200);
+    expect(await (await fetchMock(API_ROOT+'/me/profile', {headers:{Authorization:'Bearer access-gym-a'}})).text()).toContain('Unidade Centro');
+    expect((await fetchMock(API_ROOT+'/auth/me', {headers:{Authorization:'Bearer unknown'}})).status).toBe(401);
   });
 
   test('flow 3: workouts render while Iron Intelligence fails over gracefully', async () => {

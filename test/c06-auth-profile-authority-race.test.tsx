@@ -141,3 +141,25 @@ test('C06 empty role response is never accepted as a valid authority', async () 
   expect(view.getByTestId('auth-role').props.children).toBe('bloqueado');
   expect(view.getByTestId('auth-tenant').props.children).toBe('nenhum');
 });
+
+test('C06 logout invalidates an in-flight login before it can persist credentials', async () => {
+  mockSession = null;
+  const pendingLogin = deferred<{ access_token: string; refresh_token: string }>();
+  mockApi.mockImplementation(async (path: string) => {
+    if (path === '/auth/login') return pendingLogin.promise;
+    if (path === '/auth/me') return authorized;
+    throw new Error('Unexpected endpoint');
+  });
+  const view = mount();
+  await waitFor(() => expect(view.getByTestId('ready').props.children).toBe('true'));
+  fireEvent.press(view.getByTestId('auth-login'));
+  await waitFor(() => expect(mockApi.mock.calls.some(([path]) => path === '/auth/login')).toBe(true));
+  fireEvent.press(view.getByTestId('auth-logout'));
+  await act(async () => {
+    pendingLogin.resolve({ access_token: 'late-access', refresh_token: 'late-refresh' });
+    await pendingLogin.promise;
+  });
+  expect(mockSaveSession).not.toHaveBeenCalled();
+  expect(view.getByTestId('session-present').props.children).toBe('não');
+  expect(view.getByTestId('auth-tenant').props.children).toBe('nenhum');
+});

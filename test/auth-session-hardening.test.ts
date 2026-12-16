@@ -36,10 +36,12 @@ test('401 path rotates refresh token once and retries original request', () => {
   expect(api).toMatch(/retryOnUnauthorized: false/);
 });
 
-test('logout revokes backend refresh session before local cleanup', () => {
+test('logout fences the local identity and revokes the current or in-flight rotated token', () => {
   expect(api).toMatch(/\/auth\/logout/);
   expect(api).toMatch(/refreshToken: current\.refreshToken/);
-  expect(api).toMatch(/finally[\s\S]*invalidateSession/);
+  expect(api).toMatch(/pendingRotation[\s\S]*invalidateSession\(generation\)[\s\S]*await pendingRotation/);
+  expect(api).toMatch(/finally[\s\S]*await cleanup/);
+  expect(session).toMatch(/sessionGeneration \+= 1;\s*currentSession = null/);
 });
 
 test('backend URL is centralized in EXPO_PUBLIC_API_URL', () => {

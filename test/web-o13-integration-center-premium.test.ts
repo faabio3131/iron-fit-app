@@ -17,7 +17,7 @@ test('O13 Integration Center removes raw JSON and translates the commercial surf
 });
 
 test('O13 OAuth is OWNER-scoped in Web and delegates tenant, scopes and callback authority to backend', () => {
-  expect(web).toContain("<IntegrationCredentialsPanel canStartOAuth={can('OWNER')} />");
+  expect(web).toContain("<IntegrationCredentialsPanel key={'IntegrationCredentials:' + (activeTenantId ?? 'sem-academia') + ':' + roles.join(',')} canStartOAuth={can('OWNER')} />");
   expect(panel).toContain('canStartOAuth');
   expect(panel).toContain('/integrations/oauth/');
   expect(panel).toContain('API_URL');

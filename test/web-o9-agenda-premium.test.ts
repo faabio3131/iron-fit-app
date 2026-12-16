@@ -1,46 +1,20 @@
 import fs from 'node:fs';
-
 const web = fs.readFileSync('src/web/CommercialWebApp.tsx', 'utf8');
-const agenda = fs.readFileSync('src/web/ScheduleWorkspace.tsx', 'utf8');
-
-test('O9 Web loads canonical tenant schedule read model and renders the premium workspace', () => {
-  expect(web).toContain("import { ScheduleWorkspace } from './ScheduleWorkspace';");
+const workspace = fs.readFileSync('src/web/ScheduleWorkspace.tsx', 'utf8');
+const calendar = fs.readFileSync('src/components/ScheduleCalendarPanel.tsx', 'utf8');
+const management = fs.readFileSync('src/components/ScheduleManagementPanel.tsx', 'utf8');
+test('O9 mounts canonical calendar and operations through the real workspace', () => {
+  expect(web).toContain('<ScheduleWorkspace key=');
   expect(web).toContain("api('/schedule-slots')");
-  // O shell funcional mantém a fonte canônica de horários via /schedule-slots;
-  // os agendamentos e check-ins são executados pelo painel operacional conectado.
-  expect(web).toContain('<ScheduleManagementPanel');
-  expect(web).toContain('slots={slots} bookingDate={bookingDate}');
-  expect(web).not.toContain('Dia da semana (0 a 6)');
-  expect(web).not.toContain('<Data value={slots} />');
-});
-
-test('O9 Agenda exposes day/week calendar, filters, capacity, status and check-in', () => {
-  for (const marker of [
-    'schedule-view-day',
-    'schedule-view-week',
-    'Todos os alunos',
-    'Agendados',
-    'Check-in',
-    'Faltas',
-    'Cancelados',
-    'ocupadas',
-    'livres',
-    'schedule-book',
-    'schedule-check-in-',
-  ]) {
-    expect(agenda).toContain(marker);
-  }
-  expect(agenda).toContain("canCreateSlot");
-  expect(agenda).toContain("canManageBookings");
-  expect(agenda).toContain("onCreateSlot");
-  expect(agenda).toContain("onBook");
-  expect(agenda).toContain("onCheckIn");
-});
-
-test('O9 Agenda keeps authority in backend contracts and never sends tenant authority from UI', () => {
-  expect(agenda).not.toContain('gymId');
-  expect(web).not.toMatch(/JSON\.stringify\([^\n]*gymId/);
+  expect(workspace).toContain('<ScheduleCalendarPanel');
+  expect(workspace).toContain('<ScheduleManagementPanel');
+  expect(workspace).toContain('slots={slots} bookingDate={bookingDate}');
+  expect(calendar).toContain('/schedules?from=');
+  expect(management).toContain("api('/schedules'");
+  expect(calendar).toContain('/check-in');
   expect(web).toContain("canManageSlots={can('SUPER_ADMIN', 'OWNER', 'MANAGER')}");
   expect(web).toContain("canCheckIn={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')}");
-  expect(web).toContain("{can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION') ?");
+  expect(web).toContain("canManageBookings={can('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')}");
+  expect(workspace + calendar + management).not.toContain('gymId');
+  expect(web).not.toContain('<Data value={slots} />');
 });

@@ -19,7 +19,7 @@ test('commercial loading and blocked-access copy avoid internal architecture voc
 });
 
 test('access empty-state copy explains next user action rather than backend implementation', () => {
-  const source = webSource('AccessCenterWorkspace.tsx');
+  const source = readFileSync(join(process.cwd(), 'src', 'components', 'AccessCenterPanel.tsx'), 'utf8');
   expect(source).toContain('Para configurar dispositivos, utilize uma integração de acesso');
   expect(source).not.toContain('O Access Center não cria dispositivos sem um contrato canônico de backend');
 });

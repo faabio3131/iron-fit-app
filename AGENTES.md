@@ -54,3 +54,40 @@ NFCore #562 + backend #277: UI de proprietário com confirmação explícita de 
 ### 10/12/2026 — DELTA Q / gates de segurança Web
 - Servidor estático: rejeita sintaxe Windows/ADS/NUL e traversal, verifica caminho físico contido no diretório de exportação, preserva SPA fallback e saúde. Regressão HTTP real estendida.
 - npm audit: falha de processo/relatório, relatório incompleto e contagens incoerentes são bloqueadores; resumo semanal também fail-closed. Exceções expiradas não foram renovadas. Gitleaks: checksum oficial verificado e intervalo Git explícito, sem ignorar falha de diff. Sem novos providers, UI ou deploy; CI candidata pendente. CURRENT #243.
+
+### Recertificação Q — isolamento da sessão (11/12/2026 BRT)
+Correção funcional, sem mudança visual ou novo contrato backend: requests autenticados vinculados à geração da sessão (login/restore/logout), refresh single-flight por geração e CAS de rotação, rejeição de respostas/retentativas da sessão anterior. Persistência SecureStore/sessionStorage serializada; logout fecha a autoridade local imediatamente e revoga o token mais recente de uma rotação já iniciada, sem apagar login posterior. AuthProvider descarta intenções de login/restore e perfis superados. Regressões comportamentais para atraso 200/401, refresh, logout, restore e persistência concorrente. Referência SDK 57 mantida; nenhuma atualização de dependência. CI e revisão independente obrigatórias antes do merge. CURRENT canônico backend #243.
+
+
+### Residual D-02 — 12/12/2026
+- Web/Mobile operacional usa CommercialWebApp: ocultar módulo de avaliações da recepção e evitar GET clínico em Student360; limpar avaliações na troca de aluno/revogação de leitura. Autoridade continua no backend D-02. Testes de navegação e consulta sem dados de saúde da recepção. Candidata independente sobre #176; CI/revisão antes de integrar.
+
+
+### Residual APP-03 — 12/12/2026
+- Recuperação do carregamento inicial fail-closed; erro de leitura do shell separado de falha da mutação, retry explícito somente de leitura após write confirmado, trava síncrona para evitar concorrência de mutações e epoch para descartar resposta obsoleta. Regressões reais de renderização/retry, inclusive POST de aluno bem-sucedido seguido de falha de readback. CI e auditoria independente pendentes; sem deploy ou mudança visual premium.
+
+### 13/12/2026 — ARQ-01 delta comunicação (Draft)
+- COM1 passa a montar CommunicationCenter no shell real. Preservados escopo, ausência de leitura administrativa de integração, opt-in de automações, confirmação explícita, reconsulta de matrícula/consentimento antes de POST, trava síncrona, fail-closed em erro de leitura, retry somente leitura e preservação de write confirmado. Regressões de montagem por perfil e bloqueio em falha. Agenda, acessos e financeiro ainda não montados; não declarar ARQ-01 encerrado. D-03 consumidor e revisão visual/CI pendentes; sem deploy.
+
+### 13/12/2026 — D-03 consumo transversal Web/mobile
+O cliente HTTP compartilhado agora percorre páginas de alunos, cobranças e assinaturas, preservando filtros, geração de sessão, arrays existentes e mutações. Limites explícitos, validação de IDs/cursor, sem retorno parcial ou truncamento silencioso; compatibilidade de rollout apenas na primeira resposta legada. Consumidor que solicita limit/cursor explicitamente conserva seu contrato. Testes de transporte escritos. Sem cache global, merge ou deploy; CI e interoperabilidade com Backend #345/#348 obrigatórias. Limite cliente de 10.000 registros exige evolução de navegação/filtros para volume maior; não promete lista ilimitada.
+
+### 13/12/2026 — ARQ-01 composição dos quatro workspaces reais
+Agenda, Acessos e Financeiro agora montam componentes canônicos nas rotas reais, completando a montagem junto com CommunicationCenter. As implementações antigas não montadas foram substituídas pela composição existente (não por UI paralela). Agenda preserva calendário/check-in/gestão, agrega filtros de aluno e status; acesso mantém terminal, QR, hardware e tokens de exibição única; financeiro preserva parser de centavos, recebimento confirmado, reconciliação, checkout e caixa, adiciona leitura de assinaturas e histórico real limitado a 500 registros, sem total fictício. Gates de role/step-up mantidos. Testes de rotas e componentes reais substituem testes que certificavam versões inativas; as suítes existentes de segurança e operação foram preservadas. Build, CI, revisão visual e certificação independente pendentes. Sem merge/deploy.
+
+- 13/12/2026 — APP-002-F1/F3 e APP-005-F5: fixtures multi-tenant derivam escopo do bearer realmente enviado; chat cobre sanitização e 401/403/429/503 com mensagens seguras distintas; contrato vivo usa storage stateful e restringe mutação a API CI loopback. O gate cross-surface deve apontar para este HEAD exato. Nenhum teste simula certificação da keychain física ou oferta comercial real.
+
+- 13/12/2026 — L1-A5.8/IntegrationCredentialsPanel: leitura fail-closed, retry explícito somente GET, preservação do aviso de mutação confirmada, fence de carregamento e trava síncrona de writes, remount por tenant/roles, revalidação de provider/capabilities, limpeza de segredos inclusive OAuth, verificação exige confirmação canônica. Controles inativos mais legíveis e alvo de 44px. L1-M7 terminal: envelope inválido não vira verde nem descarta requestId; evento do scanner não substitui consulta pendente. Regressões de comportamento adicionadas. A1 direto já tem testes positivos/negativos e destino NFCore HTTPS; homologação externa não presumida. FKs auxiliares ainda requerem inventário e auditoria. CI nova obrigatória.
+
+- 13/12/2026 — CI #45/Mobile+Web #1277: 535/537 testes aprovados; duas asserções estáticas exigiam a montagem anterior sem key e a variável catalogProviders. Preservados o remount por tenant/roles e a validação fail-closed do catálogo antes de filtrá-lo; O13 exige o OWNER no novo JSX, Google-1 mantém filtro e ganha teste comportamental do provedor genérico excluído. Sem alterar autorização ou relaxar assertions. Reteste obrigatório.
+
+## Checkpoint 14/12/2026 — fechamento residual npm audit
+- PR App #180: ensaio isolado 49303283431/job 151700994247 aprovado com 0 vulnerabilidades, 108 suítes/545 testes, cobertura instrumentada, Web export e Expo Doctor 21/21. Lockfile verificado por SHA-256 `53c43cb2c8cd12c3a71ba2a468dc903b2fdabc6eaea8cb1a20b004f25e8ae768`. Evidência detalhada: docs/IRON_APP_DEPENDENCY_REMEDIATION_20261214.md.
+- Manter gate npm audit em low, preservar SDK e todas as suítes. Candidata ainda sujeita à CI efetiva, S0 cruzado, parecer independente e gates aplicáveis; sem autorização de merge por inferência.
+
+## Checkpoint 16/12/2026 — certificação independente final e correções do piloto
+- Parecer final independente (16/12): construção interna certificada com ressalvas, 0 crítico, 0 alto; piloto comercial aprovado após duas correções internas. Homologação externa real segue como trabalho à parte, sem travar o piloto.
+- NOVO-APP-01: lockfile com semver 6.3.2/7.8.6 (`npm audit fix --package-lock-only`), HEAD `3bca85f474b92f49195400346b0cd7dd5064cc29`; CI 545/545, audit 0, Mobile+Web e Gitleaks verdes. Revisão independente do commit: aprovada.
+- Backend #349 certifica este App no S0 como candidato e mantém o App N-1 `709f9c01` para compatibilidade.
+- Merge desta PR: exige a aprovação visual explícita do proprietário (O23) para os workspaces reais (ARQ-01), pois é diff visual novo. Integrar junto com Backend #349 e Command #246 (consumo D-03 coordenado). Sem deploy nem go-live.
+- Estado dinâmico (runs, merges): issue #243 do backend.

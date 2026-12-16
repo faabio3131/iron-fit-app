@@ -20,7 +20,7 @@ export function ReceptionAccessTerminal({ students }: { students: Student[] }) {
   const decision = !busy && !error ? history[0] : null;
   const matches = query.trim() ? students.filter(student => [student.user?.name ?? student.name ?? '', student.cpf ?? '', student.id].some(value => value.toLowerCase().includes(query.trim().toLowerCase()))).slice(0, 8) : [];
   async function check(input?: { studentId?: string; qrToken?: string }) {
-    if (locked.current) return;
+    if (locked.current || (pending.current && input)) return;
     if (input?.qrToken && input.qrToken.length < 16) {
       setError('QR inválido. Tente ler novamente.');
       setQr('');
@@ -32,6 +32,14 @@ export function ReceptionAccessTerminal({ students }: { students: Student[] }) {
     locked.current = true; setBusy(true); setError('');
     try {
       const result: Decision = await api('/access/terminal/check-in', undefined, { method: 'POST', body: JSON.stringify(pending.current) });
+      if (!result || typeof result.eventId !== 'string' || !result.eventId ||
+          !['ALLOWED', 'DENIED', 'REVIEW'].includes(result.status) ||
+          result.allowed !== (result.status !== 'DENIED') ||
+          typeof result.occurredAt !== 'string' || !Number.isFinite(Date.parse(result.occurredAt))) {
+        // A malformed 2xx response is ambiguous: never fabricate a green
+        // decision or discard the idempotency key for the original scan.
+        throw new Error('Decisão inválida');
+      }
       setHistory(items => [result, ...items.filter(item => item.eventId !== result.eventId)].slice(0, 10));
       pending.current = null; setRetryNeeded(false); setQr(''); setQuery('');
     } catch (reason) {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -103,6 +103,9 @@ export function CommunicationCenter({
   const [environment, setEnvironment] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
+  const [studentError, setStudentError] = useState('');
+  const [studentAttempt, setStudentAttempt] = useState(0);
+  const studentEpoch = useRef(0);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [messageTitle, setMessageTitle] = useState('');
   const [messageBody, setMessageBody] = useState('');
@@ -110,6 +113,10 @@ export function CommunicationCenter({
   const [templateTitle, setTemplateTitle] = useState('');
   const [templateBody, setTemplateBody] = useState('');
   const [loading, setLoading] = useState(true);
+  const [dataReady, setDataReady] = useState(false);
+  const [confirmQueue, setConfirmQueue] = useState(false);
+  const loadEpoch = useRef(0);
+  const mutationInFlight = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -120,7 +127,10 @@ export function CommunicationCenter({
   );
 
   const load = useCallback(async () => {
+    const epoch = ++loadEpoch.current;
+    setDataReady(false);
     setLoading(true);
+    setConfirmQueue(false);
     setError('');
     try {
       const [templateRows, messageRows, studentRows, automationRows, connectionRows, providerCatalog] =
@@ -132,16 +142,26 @@ export function CommunicationCenter({
           canInspectIntegrations ? api('/integrations/connections') : Promise.resolve([]),
           canInspectIntegrations ? api('/integrations/providers') : Promise.resolve(null),
         ]);
-      setTemplates(Array.isArray(templateRows) ? templateRows : []);
-      setMessages(Array.isArray(messageRows) ? messageRows : []);
-      setStudents(Array.isArray(studentRows) ? studentRows : []);
-      setAutomations(Array.isArray(automationRows) ? automationRows : []);
-      setConnections(Array.isArray(connectionRows) ? connectionRows : []);
+      if (epoch !== loadEpoch.current) return;
+      if (![templateRows, messageRows, studentRows, automationRows, connectionRows].every(Array.isArray)) {
+        throw new Error('O servidor retornou dados inválidos de comunicação.');
+      }
+      setTemplates(templateRows);
+      setMessages(messageRows);
+      setStudents(studentRows);
+      setAutomations(automationRows);
+      setConnections(connectionRows);
       setEnvironment(typeof providerCatalog?.environment === 'string' ? providerCatalog.environment : '');
+      setDataReady(true);
     } catch (reason) {
+      if (epoch !== loadEpoch.current) return;
+      setTemplates([]); setMessages([]); setStudents([]); setAutomations([]); setConnections([]);
+      studentEpoch.current++;
+      setSelectedStudentId(''); setSelectedStudent(null); setStudentError(''); setSelectedTemplateId('');
+      setEnvironment('');
       setError(reason instanceof Error ? reason.message : 'Falha ao carregar o Communication Center.');
     } finally {
-      setLoading(false);
+      if (epoch === loadEpoch.current) setLoading(false);
     }
   }, [canInspectIntegrations, canManageAutomations]);
 
@@ -149,48 +169,71 @@ export function CommunicationCenter({
     const timer = setTimeout(() => {
       void load();
     }, 0);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); loadEpoch.current++; };
   }, [load]);
 
   useEffect(() => {
     if (!selectedStudentId) return;
+    const epoch = studentEpoch.current;
     let active = true;
-    api('/students/' + selectedStudentId)
+    const isCurrent = () => active && epoch === studentEpoch.current;
+    api('/students/' + encodeURIComponent(selectedStudentId))
       .then((student) => {
-        if (active) setSelectedStudent(student);
+        if (!isCurrent()) return;
+        if (!student || student.id !== selectedStudentId) {
+          throw new Error('Não foi possível confirmar a identidade do aluno.');
+        }
+        setSelectedStudent(student);
       })
-      .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : 'Falha ao verificar o aluno.');
+      .catch(() => {
+        if (!isCurrent()) return;
+        setSelectedStudent(null);
+        setConfirmQueue(false);
+        setStudentError('Não foi possível verificar o consentimento do aluno.');
       });
     return () => {
       active = false;
     };
-  }, [selectedStudentId]);
+  }, [selectedStudentId, studentAttempt]);
 
   const studentLoading =
-    !!selectedStudentId && selectedStudent?.id !== selectedStudentId;
+    !!selectedStudentId && !studentError && selectedStudent?.id !== selectedStudentId;
 
   function selectStudent(studentId: string) {
+    if (mutationInFlight.current) return;
+    // Fence late readbacks immediately, including a retry of the same student.
+    studentEpoch.current++;
+    setConfirmQueue(false);
     setSelectedStudent(null);
+    setStudentError('');
     setSelectedStudentId(studentId);
+    setStudentAttempt(attempt => attempt + 1);
   }
 
-  async function execute(operation: () => Promise<unknown>, success: string) {
+  async function execute(operation: () => Promise<unknown>, success: string, onConfirmed: () => void) {
+    if (!dataReady || loading || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setSaving(true);
     setError('');
     setNotice('');
     try {
       await operation();
+      onConfirmed();
       setNotice(success);
+      // Readback failures are handled by load's fail-closed gate. A confirmed
+      // write is never presented as failed or repeated by the retry button.
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível concluir a operação.');
     } finally {
+      mutationInFlight.current = false;
       setSaving(false);
     }
   }
 
   function chooseTemplate(templateId: string) {
+    if (mutationInFlight.current) return;
+    setConfirmQueue(false);
     setSelectedTemplateId(templateId);
     const template = templates.find((item) => item.id === templateId);
     if (template) {
@@ -200,7 +243,7 @@ export function CommunicationCenter({
   }
 
   function createTemplate() {
-    if (!templateName.trim() || !templateBody.trim()) return;
+    if (!dataReady || loading || mutationInFlight.current || !templateName.trim() || !templateBody.trim()) return;
     void execute(
       () =>
         api('/communication/templates', undefined, {
@@ -213,25 +256,30 @@ export function CommunicationCenter({
           }),
         }),
       'Modelo de WhatsApp criado.',
-    ).then(() => {
-      setTemplateName('');
-      setTemplateTitle('');
-      setTemplateBody('');
-    });
+      () => { setTemplateName(''); setTemplateTitle(''); setTemplateBody(''); },
+    );
   }
 
   function queueMessage() {
     if (
-      !selectedStudentId
-      || !selectedStudent?.consentComm
+      !dataReady || loading || mutationInFlight.current || !confirmQueue
+      || !selectedStudentId
+      || studentError
+      || selectedStudent?.id !== selectedStudentId
+      || selectedStudent?.consentComm !== true
+      || selectedStudent?.status !== 'ACTIVE'
       || !messageBody.trim()
       || studentLoading
     ) {
       return;
     }
     void execute(
-      () =>
-        api('/communication/messages', undefined, {
+      async () => {
+        const student = await api('/students/' + encodeURIComponent(selectedStudentId));
+        if (student?.id !== selectedStudentId || student?.status !== 'ACTIVE' || student?.consentComm !== true) {
+          throw new Error('Aluno sem matrícula ativa ou consentimento para comunicação.');
+        }
+        return api('/communication/messages', undefined, {
           method: 'POST',
           body: JSON.stringify({
             studentId: selectedStudentId,
@@ -240,20 +288,24 @@ export function CommunicationCenter({
             ...(messageTitle.trim() ? { title: messageTitle.trim() } : {}),
             body: messageBody.trim(),
           }),
-        }),
-      'Mensagem adicionada à fila de envio.',
-    ).then(() => {
-      setMessageTitle('');
-      setMessageBody('');
-      setSelectedTemplateId('');
-    });
+        });
+      },
+      'Mensagem registrada na fila. A entrega ainda depende do provedor.',
+      () => { setConfirmQueue(false); setMessageTitle(''); setMessageBody(''); setSelectedTemplateId(''); },
+    );
   }
 
-  if (loading) {
+  if (!dataReady) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color="#2BF47A" />
-        <Text style={styles.muted}>Carregando comunicação da academia…</Text>
+      <View style={styles.loading} testID="communication-read-gate">
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        {loading ? <>
+          <ActivityIndicator color="#2BF47A" />
+          <Text style={styles.muted}>Carregando comunicação da academia…</Text>
+        </> : <>
+          <Text testID="communication-read-error" style={styles.error}>{error || 'Não foi possível confirmar os dados de comunicação.'}</Text>
+          <ActionButton testID="communication-retry" label="Tentar novamente" disabled={saving} onPress={() => { void load(); }} />
+        </>}
       </View>
     );
   }
@@ -266,6 +318,7 @@ export function CommunicationCenter({
     <View testID="communication-center">
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      <ActionButton testID="communication-refresh" label="Atualizar histórico" secondary disabled={saving || loading} onPress={() => { void load(); }} />
 
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
@@ -331,7 +384,12 @@ export function CommunicationCenter({
             ))}
           </View>
 
-          {studentLoading ? (
+          {studentError ? (
+            <View style={styles.consentBlocked}>
+              <Text testID="communication-student-error" style={styles.consentTitle}>{studentError}</Text>
+              <ActionButton testID="communication-student-retry" label="Tentar verificar novamente" secondary disabled={saving || loading} onPress={() => selectStudent(selectedStudentId)} />
+            </View>
+          ) : studentLoading ? (
             <Text style={styles.meta}>Verificando consentimento…</Text>
           ) : selectedStudent ? (
             <View style={selectedStudent.consentComm ? styles.consentOk : styles.consentBlocked}>
@@ -374,7 +432,7 @@ export function CommunicationCenter({
             accessibilityLabel="Título da mensagem"
             style={styles.input}
             value={messageTitle}
-            onChangeText={setMessageTitle}
+            onChangeText={value => { setMessageTitle(value); setConfirmQueue(false); }}
             placeholder="Ex.: Lembrete"
             placeholderTextColor="#828A91"
           />
@@ -383,7 +441,7 @@ export function CommunicationCenter({
             accessibilityLabel="Mensagem"
             style={[styles.input, styles.textArea]}
             value={messageBody}
-            onChangeText={setMessageBody}
+            onChangeText={value => { setMessageBody(value); setSelectedTemplateId(''); setConfirmQueue(false); }}
             multiline
             placeholder="Escreva a mensagem"
             placeholderTextColor="#828A91"
@@ -395,11 +453,19 @@ export function CommunicationCenter({
               saving
               || studentLoading
               || !selectedStudentId
+              || !!studentError
+              || selectedStudent?.id !== selectedStudentId
               || selectedStudent?.consentComm !== true
+              || selectedStudent?.status !== 'ACTIVE'
               || !messageBody.trim()
             }
-            onPress={queueMessage}
+            onPress={() => setConfirmQueue(true)}
           />
+          {confirmQueue ? <>
+            <Text style={styles.muted}>Confirma colocar esta mensagem na fila? A entrega não é garantida.</Text>
+            <ActionButton testID="communication-confirm-queue" label="Confirmar inclusão na fila" disabled={saving} onPress={queueMessage} />
+            <ActionButton label="Cancelar" secondary disabled={saving} onPress={() => setConfirmQueue(false)} />
+          </> : null}
         </View>
 
         <View style={styles.column}>

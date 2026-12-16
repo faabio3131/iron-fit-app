@@ -1,70 +1,36 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ScheduleWorkspace } from '../src/web/ScheduleWorkspace';
-
-describe('O9 ScheduleWorkspace', () => {
-  test('books a student from a calendar slot and performs check-in on an existing booking', async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
-    const onCreateSlot = jest.fn().mockResolvedValue(undefined);
-    const onBook = jest.fn().mockResolvedValue(undefined);
-    const onCheckIn = jest.fn().mockResolvedValue(undefined);
-
-    const view = render(
-      <ScheduleWorkspace
-        students={[{ id: 'student-1', user: { name: 'Ana Teste', email: 'ana@example.com' } }]}
-        slots={[{ id: 'slot-1', weekday, startTime: '08:00', endTime: '09:00', capacity: 2 }]}
-        bookings={[{
-          id: 'booking-1',
-          studentId: 'student-1',
-          slotId: 'slot-1',
-          date: today,
-          status: 'SCHEDULED',
-          student: { user: { name: 'Ana Teste' } },
-        }]}
-        saving={false}
-        canCreateSlot
-        canManageBookings
-        onCreateSlot={onCreateSlot}
-        onBook={onBook}
-        onCheckIn={onCheckIn}
-      />,
-    );
-
-    expect(view.getByTestId('schedule-view-week')).toBeTruthy();
-    expect(view.getByText('1/2 ocupadas · 1 livres')).toBeTruthy();
-
-    fireEvent.press(view.getByTestId('schedule-student-student-1'));
-    fireEvent.press(view.getByTestId('schedule-slot-slot-1'));
-    fireEvent.press(view.getByTestId('schedule-book'));
-
-    await waitFor(() => expect(onBook).toHaveBeenCalledTimes(1));
-    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({
-      studentId: 'student-1',
-      slotId: 'slot-1',
-    }));
-    expect(onBook.mock.calls[0][0].date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-
-    fireEvent.press(view.getByTestId('schedule-check-in-booking-1'));
-    await waitFor(() => expect(onCheckIn).toHaveBeenCalledWith('booking-1'));
-  });
-
-  test('switches between week and day workspace modes', () => {
-    const view = render(
-      <ScheduleWorkspace
-        students={[]}
-        slots={[]}
-        bookings={[]}
-        saving={false}
-        canCreateSlot={false}
-        canManageBookings={false}
-        onCreateSlot={jest.fn()}
-        onBook={jest.fn()}
-        onCheckIn={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(view.getByTestId('schedule-view-day'));
-    expect(view.getByTestId('schedule-view-day').props.accessibilityState.selected).toBe(true);
-  });
+const mockApi=jest.fn();
+jest.mock('../src/services/api',()=>({api:(...args:unknown[])=>mockApi(...args)}));
+jest.mock('@expo/vector-icons',()=>({Ionicons:()=>null}));
+const slots=[{id:'slot-a',weekday:1,startTime:'08:00',endTime:'09:00',capacity:2,active:true}];
+const students=[{id:'student-a',name:'Ana'}];
+const booking={id:'booking-a',date:'2026-10-26T00:00:00.000Z',status:'SCHEDULED',slot:slots[0],student:{user:{name:'Ana'}}};
+beforeEach(()=>{mockApi.mockReset();mockApi.mockImplementation(async(path:string)=>path.startsWith('/schedules?')?[booking]:{id:'booked',status:'SCHEDULED'});});
+test('mounted O9 workspace connects calendar date to canonical booking and requires confirmation for check-in',async()=>{
+  const onUpdated=jest.fn(async()=>{});
+  const view=render(<ScheduleWorkspace students={students} slots={slots} initialDate="2026-10-26" canManageBookings canManageSlots canCheckIn onUpdated={onUpdated}/>);
+  await waitFor(()=>expect(view.getByTestId('agenda-booking-booking-a')).toBeTruthy());
+  fireEvent.press(view.getByTestId('agenda-day-2026-10-26'));
+  expect(view.getByTestId('schedule-booking-date').props.value).toBe('2026-10-26');
+  fireEvent.press(view.getByTestId('schedule-pick-student-student-a'));
+  fireEvent.press(view.getByTestId('schedule-pick-slot-slot-a'));
+  fireEvent.press(view.getByTestId('schedule-book'));
+  await waitFor(()=>expect(mockApi.mock.calls.some(([path,,options])=>path==='/schedules'&&options?.method==='POST')).toBe(true));
+  expect(onUpdated).toHaveBeenCalled();
+  fireEvent.press(view.getByTestId('agenda-checkin-booking-a'));
+  expect(mockApi.mock.calls.some(([path])=>path.includes('/check-in'))).toBe(false);
+  fireEvent.press(view.getByTestId('agenda-confirm-checkin-booking-a'));
+  await waitFor(()=>expect(mockApi.mock.calls.some(([path,,options])=>path==='/schedules/booking-a/check-in'&&options?.method==='PATCH')).toBe(true));
+});
+test('mounted trainer agenda has calendar modes and filters, no management or staff check-in',async()=>{
+  const view=render(<ScheduleWorkspace students={students} slots={slots} initialDate="2026-10-26" canManageBookings={false} canManageSlots={false} canCheckIn={false} onUpdated={async()=>{}}/>);
+  await waitFor(()=>expect(view.getByTestId('agenda-booking-booking-a')).toBeTruthy());
+  expect(view.queryByTestId('schedule-management-panel')).toBeNull();
+  expect(view.queryByTestId('agenda-checkin-booking-a')).toBeNull();
+  fireEvent.press(view.getByTestId('agenda-view-day'));
+  expect(view.getByTestId('agenda-day-content')).toBeTruthy();
+  fireEvent.changeText(view.getByTestId('agenda-student-search'),'Bruno');
+  expect(view.queryByTestId('agenda-booking-booking-a')).toBeNull();
 });

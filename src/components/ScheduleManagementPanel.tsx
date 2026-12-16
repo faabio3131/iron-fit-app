@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   field: { flexGrow: 1, flexBasis: 155, gap: 5 },
   input: { backgroundColor: '#121826', color: '#f1f5f9', borderRadius: 9, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', padding: 11, fontSize: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  button: { borderRadius: 9, borderWidth: 1, borderColor: '#35543f', backgroundColor: '#163526',
+  button: { minHeight: 44, justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: '#35543f', backgroundColor: '#163526',
     paddingHorizontal: 12, paddingVertical: 10, alignSelf: 'flex-start' },
   active: { backgroundColor: '#2BF47A' },
   disabled: { opacity: 0.4 },
