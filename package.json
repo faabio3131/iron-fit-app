@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "@expo/metro-runtime": "~57.0.19",
+    "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.1.1",
     "expo": "~57.0.34",
     "expo-font": "~57.0.4",
