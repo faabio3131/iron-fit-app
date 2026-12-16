@@ -84,3 +84,10 @@ Agenda, Acessos e Financeiro agora montam componentes canônicos nas rotas reais
 ## Checkpoint 14/12/2026 — fechamento residual npm audit
 - PR App #180: ensaio isolado 49303283431/job 151700994247 aprovado com 0 vulnerabilidades, 108 suítes/545 testes, cobertura instrumentada, Web export e Expo Doctor 21/21. Lockfile verificado por SHA-256 `53c43cb2c8cd12c3a71ba2a468dc903b2fdabc6eaea8cb1a20b004f25e8ae768`. Evidência detalhada: docs/IRON_APP_DEPENDENCY_REMEDIATION_20261214.md.
 - Manter gate npm audit em low, preservar SDK e todas as suítes. Candidata ainda sujeita à CI efetiva, S0 cruzado, parecer independente e gates aplicáveis; sem autorização de merge por inferência.
+
+## Checkpoint 16/12/2026 — certificação independente final e correções do piloto
+- Parecer final independente (16/12): construção interna certificada com ressalvas, 0 crítico, 0 alto; piloto comercial aprovado após duas correções internas. Homologação externa real segue como trabalho à parte, sem travar o piloto.
+- NOVO-APP-01: lockfile com semver 6.3.2/7.8.6 (`npm audit fix --package-lock-only`), HEAD `3bca85f474b92f49195400346b0cd7dd5064cc29`; CI 545/545, audit 0, Mobile+Web e Gitleaks verdes. Revisão independente do commit: aprovada.
+- Backend #349 certifica este App no S0 como candidato e mantém o App N-1 `709f9c01` para compatibilidade.
+- Merge desta PR: exige a aprovação visual explícita do proprietário (O23) para os workspaces reais (ARQ-01), pois é diff visual novo. Integrar junto com Backend #349 e Command #246 (consumo D-03 coordenado). Sem deploy nem go-live.
+- Estado dinâmico (runs, merges): issue #243 do backend.

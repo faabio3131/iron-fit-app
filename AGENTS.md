@@ -686,3 +686,6 @@ Objetivo final:
 
 ## CURRENT — AGENTES.md de fechamento interno (09/11/2026)
 O cronograma operacional vivo até IRON FIT CORE V1.0.0 GO-LIVE CERTIFIED está em [AGENTES.md](AGENTES.md) nesta árvore e no backend canônico. Este checkpoint tem precedência sobre WPs históricos ainda listados acima; confirmar HEAD/CI antes de marcar cada fase. Cakto e licença SaaS são governados por FM Command, não por botões locais; Macro O final exige aprovação visual humana explícita.
+
+## CHECKPOINT VIVO — 16/12/2026
+Piloto comercial aprovado internamente pelo parecer final independente após as correções NOVO-APP-01 (este repositório, `3bca85f`) e NOVO-BE-01 (Backend #349). Merge da PR #180 aguarda a aprovação visual explícita do proprietário (O23) e deve ocorrer junto com Backend #349 e Command #246. Detalhes em [AGENTES.md](AGENTES.md); estado vivo na issue #243 do backend. Deploy e go-live continuam fora deste gate.
