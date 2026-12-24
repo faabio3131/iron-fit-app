@@ -125,6 +125,7 @@ test('visitor creates trial, authenticates and reaches tenant-scoped commercial 
   fireEvent.changeText(view.getByTestId('trial-cnpj'), '11222333000181');
   fireEvent.changeText(view.getByTestId('trial-email'), 'OWNER@EXAMPLE.COM');
   fireEvent.changeText(view.getByTestId('trial-password'), 'Strong-Pass-2026!');
+  fireEvent.press(view.getByTestId('trial-terms-checkbox'));
   fireEvent.press(view.getByTestId('trial-submit'));
 
   await waitFor(() => expect(view.getByTestId('login-notice')).toBeTruthy());

@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } 
 import { GlowCard } from './GlowCard';
 import { api } from '../services/api';
 import { colors } from '../theme/colors';
+import { planRank, TRIAL_LIMIT_LABELS } from '../utils/trial-policy';
 
 type BillingAuthority = {
   billingAuthority: string;
@@ -117,6 +118,51 @@ function validCanonicalBilling(value: unknown): value is CanonicalBillingReadbac
       (row.receiptReference == null || (typeof row.receiptReference === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(row.receiptReference) && row.status === 'paid' && row.recordedPaymentStatus === 'received'));
   });
 }
+export type TrialSummary = {
+  status: 'TRIALING' | 'EXPIRED';
+  endsAt: string | null;
+  daysRemaining: number | null;
+  limits: { featureKey: string; label: string; value: number | null }[];
+};
+function finiteDate(value: unknown): string | null {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
+}
+function wholeDays(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+/**
+ * Combina a leitura do período gratuito (`/commercial/trial/status`) com os
+ * limites efetivos (`/product-entitlements/tenant/current`). Nada é inventado:
+ * o que o backend não informa aparece como "Não informado".
+ */
+export function trialSummaryFrom(status: unknown, current: unknown): TrialSummary | null {
+  const s = status && typeof status === 'object' ? status as Record<string, unknown> : null;
+  const c = current && typeof current === 'object' ? current as Record<string, unknown> : null;
+  const trial = c?.trial && typeof c.trial === 'object' && !Array.isArray(c.trial)
+    ? c.trial as Record<string, unknown> : null;
+  const state = s?.status === 'TRIALING' || s?.status === 'EXPIRED' ? s.status
+    : trial ? 'TRIALING' : null;
+  if (!state) return null;
+  const rows = Array.isArray(trial?.limits) ? trial!.limits as unknown[] : [];
+  const limits = TRIAL_LIMIT_LABELS.map(([featureKey, label]) => {
+    const row = rows.find((item) => !!item && typeof item === 'object' &&
+      (item as Record<string, unknown>).featureKey === featureKey) as Record<string, unknown> | undefined;
+    const value = row && typeof row.value === 'number' && Number.isSafeInteger(row.value) && row.value >= 0 ? row.value : null;
+    return { featureKey, label, value };
+  });
+  return {
+    status: state,
+    endsAt: finiteDate(trial?.endsAt) ?? finiteDate(s?.trialEndsAt),
+    daysRemaining: state === 'EXPIRED' ? 0 : wholeDays(trial?.daysRemaining) ?? wholeDays(s?.trialDaysRemaining),
+    limits,
+  };
+}
+/** Start → Growth → Scale → Enterprise; dentro do plano, mensal antes de anual. */
+export function sortOffers<T extends { planCode: string; name: string; interval: 'monthly' | 'yearly'; amountMinor: number }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => planRank(a.name, a.planCode) - planRank(b.name, b.planCode)
+    || (a.interval === b.interval ? 0 : a.interval === 'monthly' ? -1 : 1)
+    || a.amountMinor - b.amountMinor);
+}
 type BillingState = {
   agreement?: LegacyAgreement | null;
   invoices?: Invoice[];
@@ -187,6 +233,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [offers, setOffers] = useState<CommercialOffer[]>([]);
+  const [trial, setTrial] = useState<TrialSummary | null>(null);
   const [offersError, setOffersError] = useState('');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
@@ -219,6 +266,12 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
         throw new Error('Autoridade de cobrança não confirmada. Operações comerciais permanecem bloqueadas.');
       }
       setAuthority(authorityResponse);
+      // Período gratuito e limites efetivos: leitura complementar, nunca bloqueia a assinatura.
+      const [trialStatus, tenantCurrent] = await Promise.all([
+        api('/commercial/trial/status').catch(() => null),
+        api('/product-entitlements/tenant/current').catch(() => null),
+      ]);
+      setTrial(trialSummaryFrom(trialStatus, tenantCurrent));
       // Legacy compatibility is not an authority dependency. Its unavailability
       // must not block canonical readback or validated offers.
       setBilling(current);
@@ -232,7 +285,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
         const status = (reason as { status?: number } | null)?.status;
         setCanonicalError(status === 403
           ? 'Revalide o acesso administrativo para consultar sua assinatura atual.'
-          : 'A posição comercial oficial não pôde ser consultada no FM Command. Os registros antigos abaixo não representam sua assinatura atual.');
+          : 'Não foi possível consultar sua assinatura agora. Os registros antigos abaixo não representam sua assinatura atual.');
       }
       if (canPurchase) {
         try {
@@ -240,7 +293,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
           const rows: unknown = result?.plans;
           if (!Array.isArray(rows) || rows.length > 30 || !rows.every(validOffer))
             throw new Error('INVALID_COMMERCIAL_CATALOG');
-          setOffers(rows);
+          setOffers(sortOffers(rows));
           setOffersError(rows.length ? '' : 'Nenhuma oferta comercial está habilitada para contratação nesta academia.');
         } catch (reason) {
           setOffers([]);
@@ -250,7 +303,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
         setOffers([]); setOffersError('');
       }
     } catch (reason) {
-      setAuthority(null); setBilling(null); setCanonical(null); setCanonicalError('');
+      setAuthority(null); setBilling(null); setCanonical(null); setCanonicalError(''); setTrial(null);
       setOffers([]); setOffersError('');
       setError(reason instanceof Error ? reason.message : 'Não foi possível consultar a assinatura.');
     } finally { setLoading(false); }
@@ -386,7 +439,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     <GlowCard style={styles.card}>
       <View style={styles.header}>
         <View style={styles.heading}>
-          <Text style={styles.title}>Assinatura IRON</Text>
+          <Text style={styles.title}>Assinatura Iron Fit Core</Text>
           <Text style={styles.muted}>Consulte seu plano, pagamentos e opções de contratação.</Text>
         </View>
         <TouchableOpacity testID="saas-billing-refresh" accessibilityRole="button" style={[styles.button, loading && styles.disabled]}
@@ -404,9 +457,33 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
       </View> : null}
     </GlowCard>
 
+    {authority && !loading && trial ? <GlowCard testID="iron-trial-summary" style={styles.card}>
+      <Text style={styles.title}>Teste grátis</Text>
+      <View style={styles.statusRow}>
+        <Text style={styles.statusLabel}>Situação</Text>
+        <Text testID="iron-trial-status" style={styles.statusValue}>{trial.status === 'EXPIRED' ? 'Encerrado' : 'Em andamento'}</Text>
+      </View>
+      <View style={styles.statusRow}>
+        <Text style={styles.statusLabel}>{trial.status === 'EXPIRED' ? 'Terminou em' : 'Termina em'}</Text>
+        <Text testID="iron-trial-ends-at" style={styles.statusValue}>{readableDate(trial.endsAt)}</Text>
+      </View>
+      <View style={styles.statusRow}>
+        <Text style={styles.statusLabel}>Dias restantes</Text>
+        <Text testID="iron-trial-days-remaining" style={styles.statusValue}>{trial.daysRemaining === null ? 'Não informado' : trial.daysRemaining === 1 ? '1 dia' : trial.daysRemaining + ' dias'}</Text>
+      </View>
+      {trial.limits.map((limit) => <View key={limit.featureKey} style={styles.statusRow}>
+        <Text style={styles.statusLabel}>{limit.label}</Text>
+        <Text testID={'iron-trial-limit-' + limit.featureKey} style={styles.statusValue}>{limit.value === null ? 'Não informado' : 'Até ' + limit.value.toLocaleString('pt-BR')}</Text>
+      </View>)}
+      <Text style={styles.muted}>{trial.status === 'EXPIRED'
+        ? 'O período gratuito terminou. Escolha um plano abaixo para continuar usando o Iron Fit Core.'
+        : 'Escolha um plano antes do fim do teste para continuar sem interrupção. Os dados e as configurações da academia são mantidos.'}</Text>
+    </GlowCard> : null}
+
     {authority && !loading && canPurchase ? <GlowCard style={styles.card}>
-      <Text style={styles.title}>Contratar IRON FIT CORE</Text>
+      <Text style={styles.title}>Planos do Iron Fit Core</Text>
       <Text style={styles.muted}>Veja os valores oficiais de contratação. A compra é vinculada à sua academia e finalizada na Cakto.</Text>
+      <Text testID="iron-plan-change-guidance" style={styles.muted}>Para trocar de plano, use o botão do novo plano: o pagamento é feito na Cakto, que envia o comprovante ao e-mail da compra. Subir de plano fica disponível nos {UPGRADE_WINDOW_DAYS} dias antes da renovação e vale a partir do novo período. Descer de plano não está disponível pelo autoatendimento.</Text>
       {!canonical ? <Text testID="iron-cakto-readback-required" style={styles.warning}>A assinatura atual não pôde ser confirmada. Atualize a situação antes de contratar.</Text> : null}
       {existingContract ? <Text testID="iron-existing-contract" style={styles.muted}>Você já possui uma assinatura registrada. Uma nova contratação não substitui o contrato atual. Para subir de plano, a mudança abre nos {UPGRADE_WINDOW_DAYS} dias antes da renovação; descer de plano não está disponível.</Text> : null}
       {pendingContract ? <Text style={styles.muted}>Há uma contratação pendente. Retome a oferta correspondente à fatura já gerada.</Text> : null}
@@ -430,7 +507,7 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
     </GlowCard> : null}
         {authority && !loading ? <>
       <GlowCard style={styles.card}>
-        <Text style={styles.title}>Minha assinatura no FM Command</Text>
+        <Text style={styles.title}>Minha assinatura</Text>
         {canonical ? (canonical.subscription ? <>
           <View style={styles.statusRow}>
             <Text style={styles.statusLabel}>Plano contratado</Text>
@@ -463,13 +540,13 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
             <Text style={styles.muted}>O portal oficial solicita o e-mail da compra. O IRON não cancela ou altera o plano localmente; consulte a situação após a confirmação.</Text>
           </> : null}
         </> : <Text testID="saas-billing-canonical-empty" style={styles.muted}>
-          O FM Command não tem uma assinatura comercial registrada para esta academia nesta consulta. O período gratuito do IRON é consultado separadamente.
+          Ainda não há um plano pago contratado para esta academia. Se ela está no período gratuito, a situação aparece no quadro Teste grátis.
         </Text>) : <Text testID="saas-billing-command-unavailable" style={styles.warning}>
           {canonicalError || 'Posição comercial oficial ainda não disponível.'}
         </Text>}
       </GlowCard>
       {canonical ? <GlowCard style={styles.card}>
-        <Text style={styles.title}>Faturas no FM Command</Text>
+        <Text style={styles.title}>Faturas</Text>
         <Text style={styles.muted}>Faturas registradas para sua academia. O recibo de pagamento é enviado pela Cakto ao e-mail original da compra; não substitui a nota fiscal.</Text>
         {canonical.historyTruncated === true ? <Text style={styles.muted}>Exibindo as 24 faturas mais recentes.</Text> : canonical.historyTruncated == null ? <Text style={styles.muted}>A consulta não informa se o histórico está completo.</Text> : null}
         {canonical.invoices.length ? canonical.invoices.map((invoice, index) => <View key={index} style={styles.invoice}>
@@ -480,12 +557,12 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
           <Text style={styles.muted}>Data da fatura: {readableDate(invoice.createdAt)} · Período até: {readableDate(invoice.periodEnd)}</Text>
           {invoice.recordedPaymentStatus ? <Text testID={'iron-invoice-payment-' + index} style={styles.muted}>Pagamento: {statusLabel(invoice.recordedPaymentStatus.toUpperCase())} · Registro: {readableDate(invoice.paymentRecordedAt)}</Text> : null}
           {canPurchase && invoice.receiptReference ? <TouchableOpacity testID={'iron-receipt-resend-' + index} accessibilityRole="button" accessibilityState={{disabled:receiptBusy}} disabled={receiptBusy} style={[styles.button,receiptBusy&&styles.disabled]} onPress={()=>{void resendReceipt(invoice.receiptReference!);}}><Text style={styles.buttonText}>{receiptBusy?'Solicitando…':'Reenviar comprovante ao e-mail da compra'}</Text></TouchableOpacity> : null}
-        </View>) : <Text style={styles.muted}>Nenhuma fatura comercial registrada para esta academia no FM Command.</Text>}
+        </View>) : <Text style={styles.muted}>Nenhuma fatura registrada para esta academia.</Text>}
       </GlowCard> : <GlowCard style={styles.card}>
         <Text style={styles.title}>Registros anteriores da assinatura</Text>
         <Text style={styles.muted}>{legacy
-          ? 'Histórico local de leitura, não uma posição financeira homologada do FM Command.'
-          : 'Projeção disponibilizada pelo backend do IRON. Confirme cobranças e pagamentos no sistema corporativo.'}</Text>
+          ? 'Histórico antigo, somente para consulta. Não representa a situação atual da assinatura.'
+          : 'Histórico antigo, somente para consulta. Confirme cobranças e pagamentos em Minha assinatura.'}</Text>
         {billing === null ? <Text testID="saas-billing-legacy-unavailable" style={styles.warning}>
           Histórico anterior indisponível nesta consulta. Não representa ausência de assinatura ou faturas.
         </Text> : agreement ? <>
@@ -502,19 +579,19 @@ export function SaasBillingPanel({ onCommercialStateChanged, canPurchase = false
             <Text style={styles.statusValue}>{readableDate(agreement.nextBillingAt)}</Text>
           </View>
         </> : <Text testID="saas-billing-legacy-absence" style={styles.muted}>
-          Nenhum histórico de assinatura encontrado no módulo antigo. Isso não significa que sua academia não tenha assinatura no FM Command.
+          Nenhum histórico de assinatura encontrado no módulo antigo. Isso não significa que sua academia não tenha assinatura.
         </Text>}
       </GlowCard>}
       {!canonical ? <GlowCard style={styles.card}>
         <Text style={styles.title}>Histórico de faturas do IRON</Text>
-        <Text style={styles.muted}>Registros do módulo anterior, disponibilizados somente para consulta. Eles não substituem as faturas e liquidações do FM Command.</Text>
+        <Text style={styles.muted}>Registros do módulo anterior, disponibilizados somente para consulta. Eles não substituem as faturas oficiais da assinatura.</Text>
         {billing === null ? <Text style={styles.warning}>Histórico anterior de faturas indisponível nesta consulta.</Text> : invoices.length ? invoices.slice(0, 24).map((invoice) => <View key={invoice.id} style={styles.invoice}>
           <View style={styles.invoiceHeader}>
             <Text style={styles.invoiceTitle}>{statusLabel(invoice.status)}</Text>
             <Text style={styles.invoiceTitle}>{money(invoice.amountDueMinor, invoice.currency)}</Text>
           </View>
           <Text style={styles.muted}>Vencimento: {readableDate(invoice.dueAt)} · Valor pago registrado: {money(invoice.amountPaidMinor, invoice.currency)}</Text>
-        </View>) : <Text style={styles.muted}>Nenhuma fatura encontrada no módulo antigo. A situação financeira atual deve ser confirmada pelo FM Command.</Text>}
+        </View>) : <Text style={styles.muted}>Nenhuma fatura encontrada no módulo antigo. Confirme a situação atual em Minha assinatura.</Text>}
       </GlowCard> : null}
     </> : null}
   </View>;

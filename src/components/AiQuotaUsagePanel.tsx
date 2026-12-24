@@ -77,9 +77,9 @@ export function AiQuotaUsagePanel({ canPurchase, revision = 0 }: { canPurchase: 
       if (!validCaktoCheckout(result?.checkoutUrl) ||
           result?.packageCode !== pack.code || result?.units !== pack.count ||
           result?.currency !== 'BRL' || result?.status !== 'pending')
-        throw new Error('O FM Command não confirmou um checkout válido para este pacote.');
+        throw new Error('O serviço de cobrança não confirmou um checkout válido para este pacote.');
       await Linking.openURL(result.checkoutUrl);
-      setNotice('Checkout Cakto aberto. Os créditos só serão adicionados após confirmação financeira e sincronização pelo FM Command.');
+      setNotice('Checkout Cakto aberto. Os créditos só serão adicionados após confirmação financeira.');
     } catch {
       setError('Pacotes de IA indisponíveis. Nenhum crédito foi adicionado nem pagamento confirmado nesta tela.');
     } finally { setBuying(false); }
