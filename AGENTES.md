@@ -91,3 +91,11 @@ Agenda, Acessos e Financeiro agora montam componentes canônicos nas rotas reais
 - Backend #349 certifica este App no S0 como candidato e mantém o App N-1 `709f9c01` para compatibilidade.
 - Merge desta PR: exige a aprovação visual explícita do proprietário (O23) para os workspaces reais (ARQ-01), pois é diff visual novo. Integrar junto com Backend #349 e Command #246 (consumo D-03 coordenado). Sem deploy nem go-live.
 - Estado dinâmico (runs, merges): issue #243 do backend.
+
+## Checkpoint 24/12/2026 — Go-Live Bloco 2 (App; Draft, sem merge/deploy)
+- Base `main` 7e55a51 (PR #180 já mesclada: paginação por cursor D-03 em `src/services/api.ts`). Política comercial travada pelo proprietário: teste de 30 dias, sem cartão, até 15 alunos ativos, 10 treinos IA e 20 assistências; planos Start, Growth, Scale e Enterprise. Alinhada aos Termos de Uso 2026-11-28 e ao Backend Bloco 1 (#351).
+- Paginação: novo teste com servidor que reproduz o 409 PAGINATION_REQUIRED (201, 250 e 1000 registros em `/students`, `/financial/charges`, `/financial/subscriptions`, filtros preservados). Nenhuma alteração no cliente era necessária.
+- Cadastro do teste: caixa obrigatória de aceite dos Termos e da Política de Privacidade (LGPD) com links oficiais. O backend recusa campos fora do contrato (`forbidNonWhitelisted`), então o aceite bloqueia o envio no app e não é gravado no servidor; registro do aceite no backend fica como pendência própria.
+- Assinatura: quadro "Teste grátis" lê `/commercial/trial/status` e `/product-entitlements/tenant/current` (término, dias restantes, limites efetivos); ofertas ordenadas Start → Growth → Scale → Enterprise; textos sem jargão interno; orientação de troca de plano pela Cakto.
+- Acabamento: favicon com o emblema oficial; título da aba "Iron Fit Core". Zero "14 dias" no repositório.
+- Dependências: novo aviso alto do parse5 (GHSA-wp8c-jm64-5g84, cadeia só de teste jest-expo → jsdom) fazia o gate de audit falhar também na `main`. Override `parse5` 8.1.1; npm audit 0; 111 suítes/566 testes, typecheck, lint sem erros, export Android e Web locais OK. Expo Doctor local 19/21: as 2 falhas são de rede do ambiente (exp.host e React Native Directory); confirmar na CI.

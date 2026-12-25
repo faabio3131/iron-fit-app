@@ -34,7 +34,10 @@
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Iron Fit Core",
+      "shortName": "Iron Fit",
+      "lang": "pt-BR"
     },
     "icon": "./assets/icon.png",
     "plugins": [

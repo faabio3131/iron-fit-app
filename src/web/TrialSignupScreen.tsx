@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { api } from '../services/api';
 import { PASSWORD_POLICY_TEXT, strongPassword } from '../security/password-policy';
 import { trialRequestFor, type TrialRequestState } from './trial-request-idempotency';
+import { PRIVACY_URL, TERMS_URL, TRIAL_OFFER_TEXT } from '../utils/trial-policy';
+
+export const TERMS_ACCEPTANCE_REQUIRED = 'Aceite os Termos de Uso e a Política de Privacidade para continuar.';
 
 function uuidV4() {
   const runtimeCrypto = (globalThis as typeof globalThis & { crypto?: { randomUUID?: () => string } }).crypto;
@@ -33,6 +36,7 @@ export function TrialSignupScreen({ onCancel, onCreated }: { onCancel: () => voi
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [timezone, setTimezone] = useState(browserTimezone());
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -41,7 +45,8 @@ export function TrialSignupScreen({ onCancel, onCreated }: { onCancel: () => voi
     : !/^(?:[A-Z0-9]{12}[0-9]{2}|[A-Z0-9]{2}\.[A-Z0-9]{3}\.[A-Z0-9]{3}\/[A-Z0-9]{4}-[0-9]{2})$/i.test(cnpj.trim()) ? 'Informe o CNPJ da academia.'
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Informe um e-mail válido.'
     : !strongPassword(password) ? PASSWORD_POLICY_TEXT
-    : !timezone.trim() ? 'Informe o fuso horário.' : '';
+    : !timezone.trim() ? 'Informe o fuso horário.'
+    : !termsAccepted ? TERMS_ACCEPTANCE_REQUIRED : '';
   const disabled = loading;
 
   async function submit() {
@@ -82,6 +87,7 @@ export function TrialSignupScreen({ onCancel, onCreated }: { onCancel: () => voi
       <View style={styles.card}>
         <Text style={styles.kicker}>IRON · TESTE GRÁTIS</Text>
         <Text style={styles.title}>Crie sua academia</Text>
+        <Text testID="trial-offer" style={styles.offer}>{TRIAL_OFFER_TEXT}</Text>
         <Text style={styles.subtitle}>Sua academia e seu acesso de proprietário são configurados com segurança ao iniciar o período gratuito.</Text>
 
         <TextInput testID="trial-name" style={styles.input} value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#64748b" />
@@ -103,6 +109,24 @@ export function TrialSignupScreen({ onCancel, onCreated }: { onCancel: () => voi
         </View>
         <TextInput style={styles.input} value={timezone} onChangeText={setTimezone} autoCapitalize="none" placeholder="Fuso horário (ex.: America/Sao_Paulo)" placeholderTextColor="#64748b" />
 
+        <TouchableOpacity testID="trial-terms-checkbox" accessibilityRole="button"
+          accessibilityLabel="Li e aceito os Termos de Uso e a Política de Privacidade"
+          accessibilityState={{ checked: termsAccepted }}
+          style={styles.consentRow} onPress={() => { setTermsAccepted((value) => !value); setError(''); }}>
+          <Ionicons name={termsAccepted ? 'checkbox' : 'square-outline'} size={24} color={termsAccepted ? '#2BF47A' : '#94a3b8'} />
+          <Text style={styles.consentText}>Li e aceito os Termos de Uso e a Política de Privacidade (LGPD) do Iron Fit Core.</Text>
+        </TouchableOpacity>
+        <View style={styles.legalLinks}>
+          <TouchableOpacity testID="trial-terms-link" accessibilityRole="button" accessibilityHint="Abre ironfitcore.com.br/termos"
+            style={styles.legalLink} onPress={() => { void Linking.openURL(TERMS_URL); }}>
+            <Text style={styles.link}>Termos de Uso</Text>
+          </TouchableOpacity>
+          <TouchableOpacity testID="trial-privacy-link" accessibilityRole="button" accessibilityHint="Abre ironfitcore.com.br/privacidade"
+            style={styles.legalLink} onPress={() => { void Linking.openURL(PRIVACY_URL); }}>
+            <Text style={styles.link}>Política de Privacidade</Text>
+          </TouchableOpacity>
+        </View>
+
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <TouchableOpacity accessibilityRole="button" testID="trial-submit" style={[styles.primary, disabled && styles.disabled]} onPress={submit} disabled={disabled}>
           {loading ? <ActivityIndicator color="#04140b" /> : <Text style={styles.primaryText}>Iniciar período gratuito</Text>}
@@ -110,7 +134,7 @@ export function TrialSignupScreen({ onCancel, onCreated }: { onCancel: () => voi
         <TouchableOpacity accessibilityRole="button" style={styles.secondary} onPress={onCancel} disabled={loading}>
           <Text style={styles.secondaryText}>Já tenho conta</Text>
         </TouchableOpacity>
-        <Text style={styles.finePrint}>Nenhuma cobrança é criada nesta etapa. A assinatura do IRON é gerenciada pela FM Tecnologia.</Text>
+        <Text style={styles.finePrint}>Nenhuma cobrança é criada nesta etapa e nenhum cartão é solicitado. A assinatura do Iron Fit Core é gerenciada pela FM Tecnologia.</Text>
       </View>
     </ScrollView>
   );
@@ -121,7 +145,13 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 560, backgroundColor: '#121a2b', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.14)', borderRadius: 20, padding: 28 },
   kicker: { color: '#2BF47A', fontWeight: '800', fontSize: 11, letterSpacing: 1.5 },
   title: { color: '#f8fafc', fontSize: 30, fontWeight: '900', marginTop: 8 },
+  offer: { color: '#2BF47A', fontSize: 15, fontWeight: '800', lineHeight: 22, marginTop: 10 },
   subtitle: { color: '#94a3b8', fontSize: 14, lineHeight: 21, marginTop: 7, marginBottom: 20 },
+  consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 4, minHeight: 44, paddingVertical: 4 },
+  consentText: { flex: 1, color: '#cbd5e1', fontSize: 13, lineHeight: 20, paddingTop: 2 },
+  legalLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginLeft: 34, marginBottom: 12 },
+  legalLink: { minHeight: 32, justifyContent: 'center' },
+  link: { color: '#2BF47A', fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' },
   input: { color: '#f8fafc', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 11, paddingHorizontal: 13, paddingVertical: 13, fontSize: 15, marginBottom: 10 },
   policy: { color: '#94a3b8', fontSize: 12, lineHeight: 18, marginBottom: 8 },
   passwordGroup: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121826', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.24)', borderRadius: 11, marginBottom: 10 },

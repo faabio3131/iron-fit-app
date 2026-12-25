@@ -118,7 +118,7 @@ test('legacy read-model absence does not imply no FM Command subscription', asyn
   });
   const view = render(<SaasBillingPanel canPurchase />);
   await waitFor(() => expect(view.getByTestId('saas-billing-legacy-absence')).toBeTruthy());
-  expect(view.getByText(/não significa que sua academia não tenha assinatura no FM Command/i)).toBeTruthy();
+  expect(view.getByText(/não significa que sua academia não tenha assinatura\./i)).toBeTruthy();
   expect(view.queryByText('Não registrado')).toBeNull();
   expect(view.getByTestId('iron-cakto-readback-required')).toBeTruthy();
   const button = view.getByTestId('iron-cakto-buy-IRON_PRO');
@@ -161,7 +161,7 @@ test('OWNER sees canonical FM Command subscription and invoices instead of mista
   await waitFor(() => expect(view.getByTestId('saas-billing-canonical-plan')).toBeTruthy());
   expect(view.getAllByText(/IRON Pro/).length).toBeGreaterThan(0);
   expect(view.getByTestId('saas-billing-canonical-status')).toBeTruthy();
-  expect(view.getByText('Faturas no FM Command')).toBeTruthy();
+  expect(view.getByText('Faturas')).toBeTruthy();
   expect(view.getByText('Exibindo as 24 faturas mais recentes.')).toBeTruthy();
   expect(view.getByTestId('iron-invoice-payment-0')).toBeTruthy();
   expect(view.getByText(/Recebimento registrado/)).toBeTruthy();
@@ -401,7 +401,7 @@ test('OWNER resends the original receipt only for an eligible paid invoice; no r
   expect(JSON.parse(calls[0][2].body).invoiceId).toBe(reference);
   view.unmount();
   const readonly=render(<SaasBillingPanel/>);
-  await waitFor(()=>expect(readonly.getByText('Faturas no FM Command')).toBeTruthy());
+  await waitFor(()=>expect(readonly.getByText('Faturas')).toBeTruthy());
   expect(readonly.queryByTestId('iron-receipt-resend-0')).toBeNull();
 });
 

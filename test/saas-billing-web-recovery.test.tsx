@@ -51,7 +51,7 @@ test('C03 translates historical invoice and agreement, preserving minor units an
   await waitFor(() => expect(view.getByText('IRON Profissional')).toBeTruthy());
   expect(view.getByTestId('saas-billing-state')).toBeTruthy();
   expect(view.getAllByText(/R\$\s*109,00/).length).toBeGreaterThanOrEqual(1);
-  expect(view.getByText(/Histórico local de leitura/)).toBeTruthy();
+  expect(view.getByText(/Histórico antigo, somente para consulta\. Não representa/)).toBeTruthy();
   expect(view.queryByText('LEGACY_READ_ONLY')).toBeNull();
   expect(view.queryByText('FM_COMMAND')).toBeNull();
   expect(view.queryByText('invoice-a')).toBeNull();
